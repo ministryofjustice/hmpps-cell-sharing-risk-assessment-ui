@@ -1493,6 +1493,7 @@ describe('Admin - manage enabled prisons', () => {
               subjectId: 'LEI',
               details: { active: true, ...blockChange },
             }),
+            { throwOnError: false, logOnError: true },
           )
         })
     })
@@ -1583,6 +1584,7 @@ describe('Admin - manage enabled prisons', () => {
               subjectType: 'PRISON_ID',
               details: { approval: 'NOT_REQUIRED', ...change },
             }),
+            { throwOnError: false, logOnError: true },
           )
         })
     })

@@ -1,5 +1,9 @@
-import HmppsAuditClient, { AuditEvent } from '../data/hmppsAuditClient'
+import { AuditService, type SubjectType } from '@ministryofjustice/hmpps-audit-client'
 
+/**
+ * Pages audited by name from their controllers. The auditPageView middleware now audits every page, so
+ * these per-controller events and this list are removed in the next change (MAPA-375).
+ */
 export enum Page {
   INDEX = 'INDEX',
   PRISONER_CSRA = 'PRISONER_CSRA',
@@ -30,26 +34,12 @@ export enum AdminAction {
   SET_NOMIS_APPROVAL_STEP = 'SET_NOMIS_APPROVAL_STEP',
 }
 
-export interface PageViewEventDetails {
-  who: string
-  subjectId?: string
-  subjectType?: string
-  correlationId?: string
-  details?: object
-}
+/**
+ * The library's subject types, plus PRISON_ID for the admin actions, which are about a prison.
+ * ASSESSMENT_ID and PRISONER_NUMBER are used only by the per-controller page events, and go with them.
+ */
+export type CsraSubjectType = SubjectType | 'PRISON_ID' | 'ASSESSMENT_ID' | 'PRISONER_NUMBER'
 
-export default class AuditService {
-  constructor(private readonly hmppsAuditClient: HmppsAuditClient) {}
+export type CsraAuditService = AuditService<Page, CsraSubjectType>
 
-  async logAuditEvent(event: AuditEvent) {
-    await this.hmppsAuditClient.sendMessage(event)
-  }
-
-  async logPageView(page: Page, eventDetails: PageViewEventDetails) {
-    const event: AuditEvent = {
-      ...eventDetails,
-      what: `PAGE_VIEW_${page}`,
-    }
-    await this.hmppsAuditClient.sendMessage(event)
-  }
-}
+export default AuditService
