@@ -35,16 +35,11 @@ describe('csraViewController', () => {
     getCellSharingHistory: jest.fn().mockResolvedValue({ cells: [] }),
   }
 
-  const auditService = {
-    logPageView: jest.fn().mockResolvedValue(null),
-  }
-
   const manageUsersService = {
     getUserDetails: jest.fn().mockResolvedValue({ name: 'Jane Doe' }),
   }
 
-  const controller = () =>
-    csraViewController({ auditService, changeSomeonesCellService, csraService, manageUsersService } as never)
+  const controller = () => csraViewController({ changeSomeonesCellService, csraService, manageUsersService } as never)
 
   const request = (referrer?: string | string[]) =>
     ({
@@ -68,17 +63,13 @@ describe('csraViewController', () => {
     manageUsersService.getUserDetails.mockResolvedValue({ name: 'Jane Doe' })
   })
 
-  it('renders the rating and the assessment answers, audits the view and resolves the completed-by name', async () => {
+  it('renders the rating and the assessment answers and resolves the completed-by name', async () => {
     const res = response()
 
     await controller()(request(), res, jest.fn())
 
     expect(csraService.getDetailedRating).toHaveBeenCalledWith('user1', ASSESSMENT_ID)
     expect(manageUsersService.getUserDetails).toHaveBeenCalledWith('user1', 'USER2')
-    expect(auditService.logPageView).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ who: 'user1', subjectId: 'A1234BC', correlationId: 'request-id-123' }),
-    )
     expect(res.render).toHaveBeenCalledWith(
       'pages/csraView',
       expect.objectContaining({
@@ -151,14 +142,12 @@ describe('csraViewController', () => {
     csraService.getDetailedRating.mockRejectedValue(notFound())
 
     await expect(controller()(request(), response(), jest.fn())).rejects.toMatchObject({ status: 404 })
-    expect(auditService.logPageView).not.toHaveBeenCalled()
   })
 
   it('rethrows rating errors other than not found', async () => {
     csraService.getDetailedRating.mockRejectedValue(Object.assign(new Error('boom'), { responseStatus: 500 }))
 
     await expect(controller()(request(), response(), jest.fn())).rejects.toThrow('boom')
-    expect(auditService.logPageView).not.toHaveBeenCalled()
   })
 
   it('returns 404 and renders nothing when the rating belongs to a different prisoner', async () => {
@@ -167,7 +156,6 @@ describe('csraViewController', () => {
 
     await expect(controller()(request(), res, jest.fn())).rejects.toMatchObject({ status: 404 })
     expect(res.render).not.toHaveBeenCalled()
-    expect(auditService.logPageView).not.toHaveBeenCalled()
   })
 
   it('does not look up a completed-by name when the rating has none', async () => {

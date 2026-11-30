@@ -46,7 +46,6 @@ describe('review journey', () => {
     getCurrentRating: jest.fn(),
   }
   const services = {
-    auditService: { logPageView: jest.fn().mockResolvedValue(null) },
     csraService,
     prisonerSearchService: { getPrisoner: jest.fn().mockResolvedValue(prisoner) },
     manageUsersService: {

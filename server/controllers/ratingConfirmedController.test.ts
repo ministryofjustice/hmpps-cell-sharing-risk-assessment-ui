@@ -1,13 +1,11 @@
 import type { Request, Response } from 'express'
 import ratingConfirmedController from './ratingConfirmedController'
-import { Page } from '../services/auditService'
 import type { CsraDetailedRating } from '../data/csraApiTypes'
 
 describe('ratingConfirmedController', () => {
-  const auditService = { logPageView: jest.fn().mockResolvedValue(null) }
   const csraService = { getCurrentRating: jest.fn() }
 
-  const controller = ratingConfirmedController({ auditService, csraService } as any)
+  const controller = ratingConfirmedController({ csraService } as any)
 
   const request = () =>
     ({
@@ -45,12 +43,6 @@ describe('ratingConfirmedController', () => {
 
     await controller(request(), res, jest.fn())
 
-    expect(auditService.logPageView).toHaveBeenCalledWith(Page.RATING_CONFIRMED, {
-      who: 'user1',
-      subjectId: 'A1234BC',
-      subjectType: 'PRISONER_ID',
-      correlationId: 'request-id-123',
-    })
     expect(csraService.getCurrentRating).toHaveBeenCalledWith('user1', 'A1234BC')
     expect(res.render).toHaveBeenCalledWith('pages/ratingConfirmed', {
       prisoner: res.locals.prisoner,

@@ -13,12 +13,7 @@ import reviewRouter from './reviewRouter'
 export default function prisonerRouter(
   services: Pick<
     Services,
-    | 'auditService'
-    | 'changeSomeonesCellService'
-    | 'csraService'
-    | 'manageUsersService'
-    | 'prisonApiService'
-    | 'warrantsService'
+    'changeSomeonesCellService' | 'csraService' | 'manageUsersService' | 'prisonApiService' | 'warrantsService'
   >,
 ): Router {
   const router = Router({ mergeParams: true })

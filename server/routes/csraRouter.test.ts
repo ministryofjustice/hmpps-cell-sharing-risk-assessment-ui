@@ -66,7 +66,6 @@ const assessment = (overrides: Partial<CsraAssessment> = {}): CsraAssessment => 
 })
 
 describe('csraRouter', () => {
-  const auditService = { logPageView: jest.fn().mockResolvedValue(null) }
   const csraService = {
     getCsraAssessment: jest.fn(),
     getCurrentRating: jest.fn(),
@@ -94,7 +93,6 @@ describe('csraRouter', () => {
   const buildApp = (roles: string[]) =>
     appWithAllRoutes({
       services: {
-        auditService,
         csraService,
         prisonerSearchService,
         manageUsersService,

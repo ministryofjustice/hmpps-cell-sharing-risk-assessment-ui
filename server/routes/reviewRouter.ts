@@ -7,12 +7,7 @@ import { reviewSteps } from '../lib/transactionFlow/reviewConfig'
 export default function reviewRouter(
   services: Pick<
     Services,
-    | 'auditService'
-    | 'changeSomeonesCellService'
-    | 'csraService'
-    | 'manageUsersService'
-    | 'prisonApiService'
-    | 'warrantsService'
+    'changeSomeonesCellService' | 'csraService' | 'manageUsersService' | 'prisonApiService' | 'warrantsService'
   >,
 ): Router {
   const router = Router({ mergeParams: true })

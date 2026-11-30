@@ -1,13 +1,11 @@
 import { type RequestHandler } from 'express'
 
 import type { Services } from '../services'
-import { Page } from '../services/auditService'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService'>
+type Dependencies = Pick<Services, 'csraService'>
 
 export default function ratingConfirmedController({
-  auditService,
   csraService,
 }: Dependencies): RequestHandler<{ prisonerNumber: string; assessmentId?: string }> {
   return async (req, res) => {
@@ -17,13 +15,6 @@ export default function ratingConfirmedController({
     } = res.locals
 
     const csra = await csraService.getCurrentRating(username, prisoner.prisonerNumber)
-
-    await auditService.logPageView(Page.RATING_CONFIRMED, {
-      who: username,
-      subjectId: prisoner.prisonerNumber,
-      subjectType: 'PRISONER_ID',
-      correlationId: req.id,
-    })
 
     const referrers = referrerStack(req.query.referrer)
 

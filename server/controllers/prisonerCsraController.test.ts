@@ -1,13 +1,11 @@
 import type { Request, Response } from 'express'
 import PrisonerCsraController from './prisonerCsraController'
-import { Page } from '../services/auditService'
 
 describe('PrisonerCsraController', () => {
-  const auditService = { logPageView: jest.fn().mockResolvedValue(null) }
   const csraService = { getCurrentRating: jest.fn() }
   const manageUsersService = { getUserDetails: jest.fn() }
 
-  const controller = () => new PrisonerCsraController({ auditService, csraService, manageUsersService } as any)
+  const controller = () => new PrisonerCsraController({ csraService, manageUsersService } as any)
 
   const request = (prisonerNumber = 'A1234BC') =>
     ({
@@ -44,12 +42,6 @@ describe('PrisonerCsraController', () => {
 
     await controller().index(request(), res, jest.fn())
 
-    expect(auditService.logPageView).toHaveBeenCalledWith(Page.PRISONER_CSRA, {
-      who: 'user1',
-      subjectId: 'A1234BC',
-      subjectType: 'PRISONER_ID',
-      correlationId: 'request-id-123',
-    })
     expect(csraService.getCurrentRating).toHaveBeenCalledWith('user1', 'A1234BC')
     expect(manageUsersService.getUserDetails).not.toHaveBeenCalled()
     expect(res.render).toHaveBeenCalledWith(

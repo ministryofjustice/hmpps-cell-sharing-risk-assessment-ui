@@ -251,7 +251,6 @@ describe('GET /prisoner/:prisonerNumber', () => {
   }
 
   beforeEach(() => {
-    auditService.logPageView.mockResolvedValue(null)
     prisonerSearchService.getPrisoner.mockResolvedValue(prisoner)
   })
 
@@ -282,12 +281,6 @@ describe('GET /prisoner/:prisonerNumber', () => {
         expect(res.text).toContain('1 July 2026')
         expect(prisonerSearchService.getPrisoner).toHaveBeenCalledWith(user.username, 'A1234BC')
         expect(csraService.getCurrentRating).toHaveBeenCalledWith(user.username, 'A1234BC')
-        expect(auditService.logPageView).toHaveBeenCalledWith(Page.PRISONER_CSRA, {
-          who: user.username,
-          subjectId: 'A1234BC',
-          subjectType: 'PRISONER_ID',
-          correlationId: expect.any(String),
-        })
       })
   })
 
@@ -362,7 +355,6 @@ describe('GET /prisoner/:prisonerNumber', () => {
         expect(text).toContain('John is rated High risk – specific (provisional)')
         expect(text).toContain('What must happen next')
         expect(csraService.getCurrentRating).toHaveBeenCalledWith(user.username, 'A1234BC')
-        expect(auditService.logPageView).toHaveBeenCalledWith(Page.RATING_CONFIRMED, expect.anything())
       })
   })
 
@@ -478,7 +470,6 @@ describe('GET /prisoner/:prisonerNumber/history', () => {
   const visibleText = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
 
   beforeEach(() => {
-    auditService.logPageView.mockResolvedValue(null)
     prisonerSearchService.getPrisoner.mockResolvedValue(prisoner)
   })
 
@@ -510,12 +501,6 @@ describe('GET /prisoner/:prisonerNumber/history', () => {
           toDate: undefined,
         })
         expect(csraService.getHistory).toHaveBeenCalledTimes(1)
-        expect(auditService.logPageView).toHaveBeenCalledWith(Page.PRISONER_CSRA_HISTORY, {
-          who: user.username,
-          subjectId: 'A1234BC',
-          subjectType: 'PRISONER_ID',
-          correlationId: expect.any(String),
-        })
       })
   })
 
@@ -1172,7 +1157,6 @@ describe('GET /prisoner/:prisonerNumber/csra/:assessmentId/view', () => {
     activeAgenciesService.isPrisonActive.mockResolvedValue(true)
     app = appWithAllRoutes({
       services: {
-        auditService,
         changeSomeonesCellService: changeSomeonesCellService as never,
         csraService,
         prisonerSearchService,
@@ -1182,7 +1166,6 @@ describe('GET /prisoner/:prisonerNumber/csra/:assessmentId/view', () => {
       },
       userSupplier: () => ({ ...user, userRoles: [Role.CSRA__ASSESSMENT_EDIT] }),
     })
-    auditService.logPageView.mockResolvedValue(null)
     prisonerSearchService.getPrisoner.mockResolvedValue({
       prisonerNumber: 'A1234BC',
       firstName: 'DANIEL',
@@ -1223,7 +1206,6 @@ describe('GET /prisoner/:prisonerNumber/csra/:assessmentId/view', () => {
   it('is open to a read-only user with no CSRA assessment role', () => {
     app = appWithAllRoutes({
       services: {
-        auditService,
         changeSomeonesCellService: changeSomeonesCellService as never,
         csraService,
         prisonerSearchService,
