@@ -2,7 +2,6 @@ import { AuthenticationClient, InMemoryTokenStore, RedisTokenStore } from '@mini
 import applicationInfoSupplier from '../applicationInfo'
 import { redisClient } from './redisClient'
 import config from '../config'
-import HmppsAuditClient from './hmppsAuditClient'
 import logger from '../../logger'
 import CsraApiClient from './csraApiClient'
 import PrisonerSearchApiClient from './prisonerSearchApiClient'
@@ -35,7 +34,6 @@ export const dataAccess = () => {
     manageUsersApiClient: new ManageUsersApiClient(redisClient, hmppsAuthClient),
     courtDataApiClient: new CourtDataApiClient(redisClient, hmppsAuthClient),
     documentApiClient: new DocumentApiClient(hmppsAuthClient),
-    hmppsAuditClient: new HmppsAuditClient(config.sqs.audit),
   }
 }
 
@@ -43,7 +41,6 @@ export type DataAccess = ReturnType<typeof dataAccess>
 
 export {
   AuthenticationClient,
-  HmppsAuditClient,
   CsraApiClient,
   PrisonerSearchApiClient,
   PrisonApiClient,

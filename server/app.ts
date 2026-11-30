@@ -21,6 +21,7 @@ import setUpWebSecurity from './middleware/setUpWebSecurity'
 import setUpWebSession from './middleware/setUpWebSession'
 import addBreadcrumb from './middleware/addBreadcrumb'
 import setHasRole from './middleware/setHasRole'
+import auditPageView from './middleware/auditPageView'
 
 import routes from './routes'
 import type { Services } from './services'
@@ -39,6 +40,8 @@ export default function createApp(services: Services): express.Application {
   app.use(setUpStaticResources())
   nunjucksSetup(app)
   app.use(setUpAuthentication())
+  // before authorisation, so that refused requests are still audited as access attempts
+  app.get('/{*any}', auditPageView(services.auditService))
   app.use(authorisationMiddleware())
   app.use(setUpCsrf())
   app.use(setUpCurrentUser())

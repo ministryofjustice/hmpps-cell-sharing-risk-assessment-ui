@@ -123,14 +123,18 @@ export default class AdminPrisonsController {
       return res.redirect(backToList(req.body.q))
     }
 
-    await auditService.logAuditEvent({
-      what: AdminAction.SET_PRISON_ACTIVE,
-      who: username,
-      subjectId: agencyId,
-      subjectType: 'PRISON_ID',
-      correlationId: req.id,
-      details: { active, ...change },
-    })
+    await auditService.logAuditEvent(
+      {
+        what: AdminAction.SET_PRISON_ACTIVE,
+        who: username,
+        subjectId: agencyId,
+        subjectType: 'PRISON_ID',
+        correlationId: req.id,
+        details: { active, ...change },
+      },
+      // the change is already made, so a failure to audit it is logged rather than shown to the admin
+      { throwOnError: false, logOnError: true },
+    )
 
     req.flash('success', activeSuccessMessage(name, active))
     return res.redirect(backToList(req.body.q))
@@ -162,14 +166,18 @@ export default class AdminPrisonsController {
       return res.redirect(backToList(req.body.q))
     }
 
-    await auditService.logAuditEvent({
-      what: AdminAction.SET_NOMIS_APPROVAL_STEP,
-      who: username,
-      subjectId: agencyId,
-      subjectType: 'PRISON_ID',
-      correlationId: req.id,
-      details: { approval, ...change },
-    })
+    await auditService.logAuditEvent(
+      {
+        what: AdminAction.SET_NOMIS_APPROVAL_STEP,
+        who: username,
+        subjectId: agencyId,
+        subjectType: 'PRISON_ID',
+        correlationId: req.id,
+        details: { approval, ...change },
+      },
+      // the change is already made, so a failure to audit it is logged rather than shown to the admin
+      { throwOnError: false, logOnError: true },
+    )
 
     req.flash('success', approvalStepSuccessMessage(name, approval))
     return res.redirect(backToList(req.body.q))

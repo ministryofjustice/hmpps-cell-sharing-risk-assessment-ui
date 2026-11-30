@@ -1,5 +1,8 @@
+import { AuditServiceFactory } from '@ministryofjustice/hmpps-audit-client'
 import { dataAccess } from '../data'
-import AuditService from './auditService'
+import config from '../config'
+import logger from '../../logger'
+import type { CsraSubjectType, Page } from './auditService'
 import AuthService from './authService'
 import CsraService from './csraService'
 import PrisonerSearchService from './prisonerSearchService'
@@ -12,7 +15,6 @@ import ChangeSomeonesCellService from './changeSomeonesCellService'
 export const services = () => {
   const {
     applicationInfo,
-    hmppsAuditClient,
     hmppsAuthClient,
     changeSomeonesCellApiClient,
     csraApiClient,
@@ -27,7 +29,7 @@ export const services = () => {
 
   return {
     applicationInfo,
-    auditService: new AuditService(hmppsAuditClient),
+    auditService: AuditServiceFactory.createInstance<Page, CsraSubjectType>(config.sqs.audit, logger),
     csraService: new CsraService(csraApiClient),
     changeSomeonesCellService: new ChangeSomeonesCellService(changeSomeonesCellApiClient),
     prisonerSearchService: new PrisonerSearchService(prisonerSearchApiClient),
