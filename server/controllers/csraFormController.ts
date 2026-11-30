@@ -3,17 +3,12 @@ import { Request, Response } from 'express'
 import { NotFound } from 'http-errors'
 import type { Services } from '../services'
 import getAnswersFromAssessment from './getAnswersFromAssessment'
-import { Page } from '../services/auditService'
 import { AssessmentSubmitType, getAssessmentSubmitStatus } from '../utils/getAssessmentSubmitStatus'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 import FormController, { FormControllerOptions } from './formController'
 import renderCsraAssessmentSubmitted from '../utils/renderCsraAssessmentSubmitted'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService'>
-
-export type CsraFormControllerOptions = FormControllerOptions & {
-  auditPage: Page
-}
+type Dependencies = Pick<Services, 'csraService'>
 
 export type CsraFormParamType = {
   prisonerNumber: string
@@ -23,16 +18,10 @@ export type CsraFormParamType = {
 export default abstract class CsraFormController<
   ParamType extends CsraFormParamType,
 > extends FormController<ParamType> {
-  protected auditPage: Page
-
-  protected constructor(options: CsraFormControllerOptions, { auditService, csraService }: Dependencies) {
+  protected constructor(options: FormControllerOptions, { csraService }: Dependencies) {
     super(options)
-    this.auditPage = options.auditPage
-    this.auditService = auditService
     this.csraService = csraService
   }
-
-  protected auditService: Services['auditService']
 
   protected csraService: Services['csraService']
 
@@ -79,21 +68,5 @@ export default abstract class CsraFormController<
     locals.fieldOrder = this.getFieldsToValidate(req, res)
 
     return true
-  }
-
-  protected override async render(req: Request<ParamType>, res: Response) {
-    const { assessmentId } = req.params
-    const {
-      user: { username },
-    } = res.locals
-
-    await this.auditService.logPageView(this.auditPage, {
-      who: username,
-      subjectId: assessmentId,
-      subjectType: 'ASSESSMENT_ID',
-      correlationId: req.id,
-    })
-
-    await super.render(req, res)
   }
 }

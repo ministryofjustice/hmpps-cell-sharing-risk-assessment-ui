@@ -5,16 +5,15 @@ import { Conflict, NotFound } from 'http-errors'
 import type { Services } from '../services'
 import getAnswersFromAssessment from './getAnswersFromAssessment'
 import flowConfig from '../lib/transactionFlow/assessmentConfig'
-import { Page } from '../services/auditService'
 import getOffenceEvidenceMap from '../utils/getOffenceEvidenceMap'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService'>
+type Dependencies = Pick<Services, 'csraService'>
 type Params = { prisonerNumber: string; assessmentId: string }
 
 const CONFIRM_CANCEL_ERROR_FLASH = 'confirmCancelError'
 
-export default function csraCancelAssessmentController({ auditService, csraService }: Dependencies): {
+export default function csraCancelAssessmentController({ csraService }: Dependencies): {
   get: RequestHandler<Params>
   post: RequestHandler<Params>
   cancelled: RequestHandler<Params>
@@ -33,13 +32,6 @@ export default function csraCancelAssessmentController({ auditService, csraServi
 
     const confirmCancelError = req.flash(CONFIRM_CANCEL_ERROR_FLASH)?.[0]
     const validationErrors = confirmCancelError ? { confirmCancel: { text: confirmCancelError } } : undefined
-
-    await auditService.logPageView(Page.PRISONER_CSRA_CANCEL_ASSESSMENT, {
-      who: username,
-      subjectId: assessmentId,
-      subjectType: 'ASSESSMENT_ID',
-      correlationId: req.id,
-    })
 
     const assessmentAnswers = getAnswersFromAssessment(assessment)
     const referrers = referrerStack(req.query.referrer)
@@ -95,16 +87,9 @@ export default function csraCancelAssessmentController({ auditService, csraServi
     res.redirect(appendReferrers(`${assessmentPath}/cancelled`, referrers))
   }
 
-  const cancelled: RequestHandler<Params> = async (req, res, _next) => {
-    const { prisoner, user } = res.locals
+  const cancelled: RequestHandler<Params> = (req, res, _next) => {
+    const { prisoner } = res.locals
     const referrers = referrerStack(req.query.referrer)
-
-    await auditService.logPageView(Page.PRISONER_CSRA_ASSESSMENT_CANCELLED, {
-      who: user.username,
-      subjectId: req.params.assessmentId,
-      subjectType: 'ASSESSMENT_ID',
-      correlationId: req.id,
-    })
 
     res.render('pages/csraAssessmentCancelled', {
       prisoner,

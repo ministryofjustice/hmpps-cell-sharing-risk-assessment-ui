@@ -4,15 +4,13 @@ import { NotFound } from 'http-errors'
 import type { Services } from '../services'
 import getAnswersFromAssessment from './getAnswersFromAssessment'
 import config from '../config'
-import { Page } from '../services/auditService'
 import getTaskListSections, { getSectionForTaskList } from '../utils/getTaskListSections'
 import { getAssessmentSubmitStatus } from '../utils/getAssessmentSubmitStatus'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService' | 'warrantsService'>
+type Dependencies = Pick<Services, 'csraService' | 'warrantsService'>
 
 export default function csraTaskListController({
-  auditService,
   csraService,
   warrantsService,
 }: Dependencies): RequestHandler<{ prisonerNumber: string; assessmentId: string }> {
@@ -73,13 +71,6 @@ export default function csraTaskListController({
           assessment.interimResult ? 'You must complete all sections to enter a final rating.' : undefined,
         ),
       ],
-    })
-
-    await auditService.logPageView(Page.PRISONER_CSRA_TASK_LIST, {
-      who: username,
-      subjectId: assessmentId,
-      subjectType: 'ASSESSMENT_ID',
-      correlationId: req.id,
     })
 
     const { serviceUrls } = config

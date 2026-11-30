@@ -1,6 +1,5 @@
 import type { Request, Response } from 'express'
 import CsraService from '../services/csraService'
-import AuditService, { Page } from '../services/auditService'
 import { AssessmentSubmitType, getAssessmentSubmitStatus } from '../utils/getAssessmentSubmitStatus'
 import type { CsraAssessment } from '../data/csraApiTypes'
 import CsraSelectRatingController from './csraSelectRatingController'
@@ -8,7 +7,6 @@ import CsraConfirmRatingController from './csraConfirmRatingController'
 import FeComponentsService from '../services/feComponentsService'
 
 jest.mock('../services/csraService')
-jest.mock('../services/auditService')
 jest.mock('../utils/getAssessmentSubmitStatus')
 
 const assessment: CsraAssessment = {
@@ -31,8 +29,7 @@ const assessment: CsraAssessment = {
 
 describe('CSRA rating controllers', () => {
   const csraService = jest.mocked(new CsraService(null))
-  const auditService = jest.mocked(new AuditService(null))
-  const dependencies = { csraService, auditService }
+  const dependencies = { csraService }
   const assessmentUrl = '/prisoner/A1234BC/csra/assessment-123'
   const submitStatus = jest.mocked(getAssessmentSubmitStatus)
 
@@ -80,7 +77,7 @@ describe('CSRA rating controllers', () => {
   describe('selection', () => {
     const controller = new CsraSelectRatingController(dependencies)
 
-    it('loads assessment context and audits the rendered selection page', async () => {
+    it('loads assessment context and renders the selection page', async () => {
       const req = request()
       req.query.selectedRating = 'HIGH_SPECIFIC'
       const res = response()
@@ -102,12 +99,6 @@ describe('CSRA rating controllers', () => {
           isHighGeneral: false,
         }),
       )
-      expect(auditService.logPageView).toHaveBeenCalledWith(Page.PRISONER_CSRA_SELECT_RATING, {
-        who: 'user1',
-        subjectId: 'assessment-123',
-        subjectType: 'ASSESSMENT_ID',
-        correlationId: 'request-123',
-      })
     })
 
     it('keeps the referrers on the back and cancel links', async () => {
@@ -168,7 +159,7 @@ describe('CSRA rating controllers', () => {
       expect(res.locals.validationErrors.selectedRating).toEqual({ text: 'Select a CSRA rating' })
     })
 
-    it('redirects unavailable assessments before loading a current rating or auditing', async () => {
+    it('redirects unavailable assessments before loading a current rating', async () => {
       submitStatus.mockReturnValue({ submitType: AssessmentSubmitType.NONE, remainingTasks: [], allowedRatings: [] })
       const res = response()
 
@@ -176,7 +167,6 @@ describe('CSRA rating controllers', () => {
 
       expect(res.redirect).toHaveBeenCalledWith(assessmentUrl)
       expect(csraService.getCurrentRating).not.toHaveBeenCalled()
-      expect(auditService.logPageView).not.toHaveBeenCalled()
       expect(res.render).not.toHaveBeenCalled()
     })
 
@@ -273,7 +263,7 @@ describe('CSRA rating controllers', () => {
       )
     })
 
-    it('audits confirmation and provides a back link retaining the selected rating', async () => {
+    it('provides a back link on confirmation retaining the selected rating', async () => {
       const res = response()
 
       await controller.requestHandler()(request(), res, jest.fn())
@@ -281,10 +271,6 @@ describe('CSRA rating controllers', () => {
       expect(res.render).toHaveBeenCalledWith(
         'pages/csraConfirmRating',
         expect.objectContaining({ backLink: `${assessmentUrl}/select-rating?selectedRating=HIGH_GENERAL` }),
-      )
-      expect(auditService.logPageView).toHaveBeenCalledWith(
-        Page.PRISONER_CSRA_CONFIRM_RATING,
-        expect.objectContaining({ subjectId: 'assessment-123', correlationId: 'request-123' }),
       )
     })
 

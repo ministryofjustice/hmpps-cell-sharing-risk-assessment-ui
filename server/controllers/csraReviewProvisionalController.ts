@@ -1,7 +1,6 @@
 import { type RequestHandler } from 'express'
 import { NotFound } from 'http-errors'
 import type { Services } from '../services'
-import { Page } from '../services/auditService'
 import getAnswersFromAssessment from './getAnswersFromAssessment'
 import flowConfig from '../lib/transactionFlow/assessmentConfig'
 import { getRemainingTasks } from '../utils/getAssessmentSubmitStatus'
@@ -9,10 +8,9 @@ import getOffenceEvidenceMap from '../utils/getOffenceEvidenceMap'
 import renderCsraAssessmentSubmitted from '../utils/renderCsraAssessmentSubmitted'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService' | 'manageUsersService'>
+type Dependencies = Pick<Services, 'csraService' | 'manageUsersService'>
 
 export default function csraReviewProvisionalController({
-  auditService,
   csraService,
   manageUsersService,
 }: Dependencies): RequestHandler<{ prisonerNumber: string; assessmentId: string }> {
@@ -70,13 +68,6 @@ export default function csraReviewProvisionalController({
     const completedBy = rating.provisionalCompletedBy
       ? (await manageUsersService.getUserDetails(user.username, rating.provisionalCompletedBy)).name
       : undefined
-
-    await auditService.logPageView(Page.PRISONER_CSRA_REVIEW_PROVISIONAL, {
-      who: user.username,
-      subjectId: assessmentId,
-      subjectType: 'ASSESSMENT_ID',
-      correlationId: req.id,
-    })
 
     res.render('pages/csraReviewProvisional', {
       prisoner,

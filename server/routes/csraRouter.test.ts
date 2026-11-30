@@ -7,7 +7,6 @@ import { Role } from '../utils/roles'
 import flowConfig from '../lib/transactionFlow/assessmentConfig'
 import config from '../config'
 import getAnswersFromAssessment from '../controllers/getAnswersFromAssessment'
-import { Page } from '../services/auditService'
 import InformationStep from '../lib/transactionFlow/informationStep'
 
 const prisoner: Prisoner = {
@@ -292,10 +291,6 @@ describe('csraRouter', () => {
       expect(response.text).toContain('data-revalidate-on-history-restore')
       expect(csraService.getDetailedRating).toHaveBeenCalledWith('user1', 'assessment-123')
       expect(manageUsersService.getUserDetails).toHaveBeenCalledWith('user1', 'DBENTLEY')
-      expect(auditService.logPageView).toHaveBeenCalledWith(
-        Page.PRISONER_CSRA_REVIEW_PROVISIONAL,
-        expect.objectContaining({ who: 'user1', subjectId: 'assessment-123' }),
-      )
     })
 
     it('plays back offence evidence and visible follow-up details using the check-answers rules', async () => {
@@ -716,7 +711,6 @@ describe('csraRouter', () => {
       .expect('Location', assessmentUrl)
 
     expect(response.text).not.toContain('Check answers before you confirm a CSRA rating')
-    expect(auditService.logPageView).not.toHaveBeenCalled()
   })
 
   it('renders the rating choices and no-rating message when no current rating exists', async () => {
@@ -732,10 +726,6 @@ describe('csraRouter', () => {
     expect(response.text).toContain('High risk – specific')
     expect(response.text).toContain('Standard risk')
     expect(csraService.getCurrentRating).toHaveBeenCalledWith(user.username, prisoner.prisonerNumber)
-    expect(auditService.logPageView).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ subjectId: 'assessment-123', subjectType: 'ASSESSMENT_ID' }),
-    )
   })
 
   it('preselects the rating passed back in the query string', async () => {

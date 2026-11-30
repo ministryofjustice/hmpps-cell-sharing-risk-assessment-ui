@@ -55,11 +55,7 @@ describe('csraCheckAnswersController', () => {
     getCsraAssessment: jest.fn(),
   }
 
-  const auditService = {
-    logPageView: jest.fn().mockResolvedValue(null),
-  }
-
-  const controller = () => csraCheckAnswersController({ auditService, csraService } as never)
+  const controller = () => csraCheckAnswersController({ csraService } as never)
 
   const request = () =>
     ({
@@ -96,15 +92,6 @@ describe('csraCheckAnswersController', () => {
     await controller()(request(), res, jest.fn())
 
     expect(csraService.getCsraAssessment).toHaveBeenCalledWith('user1', 'A1234BC', ASSESSMENT_ID)
-    expect(auditService.logPageView).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        who: 'user1',
-        subjectId: ASSESSMENT_ID,
-        subjectType: 'ASSESSMENT_ID',
-        correlationId: 'request-id-123',
-      }),
-    )
     expect(res.render).toHaveBeenCalledWith(
       'pages/csraCheckAnswers',
       expect.objectContaining({
@@ -172,7 +159,6 @@ describe('csraCheckAnswersController', () => {
 
     expect(res.redirect).toHaveBeenCalledWith(`/prisoner/A1234BC/csra/${ASSESSMENT_ID}`)
     expect(res.render).not.toHaveBeenCalled()
-    expect(auditService.logPageView).not.toHaveBeenCalled()
   })
 
   it('shows the submitted-assessment page when a final result exists', async () => {
@@ -186,7 +172,6 @@ describe('csraCheckAnswersController', () => {
       returnLink: '/prisoner/A1234BC',
     })
     expect(res.redirect).not.toHaveBeenCalled()
-    expect(auditService.logPageView).not.toHaveBeenCalled()
   })
 
   it('renders a final-rating check page with no remaining tasks when all sections are complete', async () => {

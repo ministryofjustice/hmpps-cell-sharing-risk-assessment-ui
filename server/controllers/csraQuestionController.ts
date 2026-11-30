@@ -7,12 +7,11 @@ import { CsraAssessmentStageAnswers } from '../data/csraApiTypes'
 import getAnswersFromAssessment from './getAnswersFromAssessment'
 import { eraseRemovedSteps, validateStep } from '../lib/transactionFlow/stepSubmission'
 import { findNextAvailableStep, findNextUnansweredStep, findPreviousStep } from '../lib/transactionFlow/stepNavigation'
-import { Page } from '../services/auditService'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 import InformationStep from '../lib/transactionFlow/informationStep'
 import renderCsraAssessmentSubmitted from '../utils/renderCsraAssessmentSubmitted'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService'>
+type Dependencies = Pick<Services, 'csraService'>
 
 function getCurrentStep(assessmentAnswers: CsraAssessmentStageAnswers, sectionId: string, stepId: number) {
   const section = flowConfig[sectionId]
@@ -36,7 +35,7 @@ function getCurrentStep(assessmentAnswers: CsraAssessmentStageAnswers, sectionId
   return { currentStep, currentStepId }
 }
 
-export default function csraQuestionController({ auditService, csraService }: Dependencies): RequestHandler<{
+export default function csraQuestionController({ csraService }: Dependencies): RequestHandler<{
   prisonerNumber: string
   assessmentId: string
   sectionId: string
@@ -153,13 +152,6 @@ export default function csraQuestionController({ auditService, csraService }: De
         return
       }
     }
-
-    await auditService.logPageView(Page.PRISONER_CSRA_QUESTION, {
-      who: username,
-      subjectId: assessmentId,
-      subjectType: 'ASSESSMENT_ID',
-      correlationId: req.id,
-    })
 
     res.render(currentStep instanceof InformationStep ? 'pages/csraInformationStep' : 'pages/csraQuestion', {
       title: currentStep.title ?? section.title,

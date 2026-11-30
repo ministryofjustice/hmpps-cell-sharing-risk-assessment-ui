@@ -29,15 +29,11 @@ describe('csraTaskListController', () => {
     getCsraAssessment: jest.fn(),
   }
 
-  const auditService = {
-    logPageView: jest.fn().mockResolvedValue(null),
-  }
-
   const warrantsService = {
     hasWarrants: jest.fn().mockResolvedValue(false),
   }
 
-  const controller = () => csraTaskListController({ auditService, csraService, warrantsService } as never)
+  const controller = () => csraTaskListController({ csraService, warrantsService } as never)
 
   const request = () =>
     ({ id: 'request-id-123', params: { prisonerNumber: 'A1234BC', assessmentId: ASSESSMENT_ID }, query: {} }) as any
@@ -125,15 +121,6 @@ describe('csraTaskListController', () => {
     await controller()(request(), res, jest.fn())
 
     expect(csraService.getCsraAssessment).toHaveBeenCalledWith('user1', 'A1234BC', ASSESSMENT_ID)
-    expect(auditService.logPageView).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        who: 'user1',
-        subjectId: ASSESSMENT_ID,
-        subjectType: 'ASSESSMENT_ID',
-        correlationId: 'request-id-123',
-      }),
-    )
     expect(res.render).toHaveBeenCalledWith(
       'pages/csraTaskList',
       expect.objectContaining({
@@ -355,15 +342,6 @@ describe('csraTaskListController', () => {
 
     await controller()(request(), res, jest.fn())
 
-    expect(auditService.logPageView).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        who: 'user1',
-        subjectId: ASSESSMENT_ID,
-        subjectType: 'ASSESSMENT_ID',
-        correlationId: 'request-id-123',
-      }),
-    )
     expect(res.render).toHaveBeenCalledWith(
       'pages/csraTaskList',
       expect.objectContaining({
