@@ -1,6 +1,5 @@
 import { type RequestHandler } from 'express'
 import type { Services } from '../services'
-import { Page } from '../services/auditService'
 import logger from '../../logger'
 import {
   enumLabel,
@@ -12,7 +11,7 @@ import {
 } from '../utils/utils'
 import { firstQueryValue, toArray } from '../utils/queryUtils'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService'>
+type Dependencies = Pick<Services, 'csraService'>
 
 const buildDateValidationMessage = (fieldLabel: string, errorType: UkDateValidationError): string => {
   const label = `'${fieldLabel}'`
@@ -59,8 +58,7 @@ export default class AllPrisonersController {
   constructor(private readonly dependencies: Dependencies) {}
 
   index: RequestHandler = async (req, res, next) => {
-    const { auditService, csraService } = this.dependencies
-    await auditService.logPageView(Page.ALL_PRISONERS, { who: res.locals.user.username, correlationId: req.id })
+    const { csraService } = this.dependencies
 
     try {
       const selectedRatings = toAllowedValues(toArray(req.query.rating), RATING_VALUES)

@@ -2,7 +2,7 @@ import { AuditServiceFactory } from '@ministryofjustice/hmpps-audit-client'
 import { dataAccess } from '../data'
 import config from '../config'
 import logger from '../../logger'
-import type { CsraSubjectType, Page } from './auditService'
+import type { CsraSubjectType } from './auditService'
 import AuthService from './authService'
 import CsraService from './csraService'
 import PrisonerSearchService from './prisonerSearchService'
@@ -29,7 +29,8 @@ export const services = () => {
 
   return {
     applicationInfo,
-    auditService: AuditServiceFactory.createInstance<Page, CsraSubjectType>(config.sqs.audit, logger),
+    // page views are audited by the auditPageView middleware, so no page names are allowed here
+    auditService: AuditServiceFactory.createInstance<never, CsraSubjectType>(config.sqs.audit, logger),
     csraService: new CsraService(csraApiClient),
     changeSomeonesCellService: new ChangeSomeonesCellService(changeSomeonesCellApiClient),
     prisonerSearchService: new PrisonerSearchService(prisonerSearchApiClient),

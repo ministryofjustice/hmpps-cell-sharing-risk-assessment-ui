@@ -1,5 +1,4 @@
 import RecentArrivalsController from './recentArrivalsController'
-import { Page } from '../services/auditService'
 import type { CsraRecentArrivals } from '../data/csraApiTypes'
 
 const defaultRecentArrivals: CsraRecentArrivals = {
@@ -28,11 +27,9 @@ const defaultRecentArrivals: CsraRecentArrivals = {
 }
 
 describe('RecentArrivalsController', () => {
-  let auditService: { logPageView: jest.Mock }
   let csraService: { getRecentArrivals: jest.Mock }
 
   beforeEach(() => {
-    auditService = { logPageView: jest.fn().mockResolvedValue(null) }
     csraService = { getRecentArrivals: jest.fn().mockResolvedValue(defaultRecentArrivals) }
   })
 
@@ -41,7 +38,7 @@ describe('RecentArrivalsController', () => {
   })
 
   it('logs the page view and renders with default (no filter) state', async () => {
-    const controller = new RecentArrivalsController({ auditService, csraService } as any)
+    const controller = new RecentArrivalsController({ csraService } as any)
 
     const req = { id: 'req-id-1', query: {} } as any
     const res = {
@@ -53,11 +50,6 @@ describe('RecentArrivalsController', () => {
     } as any
 
     await controller.index(req, res, jest.fn())
-
-    expect(auditService.logPageView).toHaveBeenCalledWith(Page.RECENT_ARRIVALS, {
-      who: 'USER1',
-      correlationId: 'req-id-1',
-    })
 
     expect(csraService.getRecentArrivals).toHaveBeenCalledWith('USER1', 'LEI', {
       days: 3,
@@ -82,7 +74,7 @@ describe('RecentArrivalsController', () => {
   })
 
   it('passes arrivalType query params to the service and marks matching checkboxes as checked', async () => {
-    const controller = new RecentArrivalsController({ auditService, csraService } as any)
+    const controller = new RecentArrivalsController({ csraService } as any)
 
     const req = { id: 'req-id-2', query: { arrivalType: ['NEW_ADMISSION', 'TRANSFER_IN'] } } as any
     const res = {
@@ -116,7 +108,7 @@ describe('RecentArrivalsController', () => {
   })
 
   it('passes a single arrivalType query param (not an array) to the service', async () => {
-    const controller = new RecentArrivalsController({ auditService, csraService } as any)
+    const controller = new RecentArrivalsController({ csraService } as any)
 
     const req = { id: 'req-id-3', query: { arrivalType: 'COURT_RETURN' } } as any
     const res = {
@@ -136,7 +128,7 @@ describe('RecentArrivalsController', () => {
   })
 
   it('calls next with error when the service rejects', async () => {
-    const controller = new RecentArrivalsController({ auditService, csraService } as any)
+    const controller = new RecentArrivalsController({ csraService } as any)
     const error = new Error('API down')
     csraService.getRecentArrivals.mockRejectedValue(error)
 

@@ -4,7 +4,7 @@ import AllPrisonersController from '../controllers/allPrisonersController'
 import addBreadcrumb from '../middleware/addBreadcrumb'
 import type { Services } from '../services'
 
-export default function allPrisonersRouter(services: Pick<Services, 'auditService' | 'csraService'>): Router {
+export default function allPrisonersRouter(services: Pick<Services, 'csraService'>): Router {
   const router = Router()
   const controller = new AllPrisonersController(services)
 

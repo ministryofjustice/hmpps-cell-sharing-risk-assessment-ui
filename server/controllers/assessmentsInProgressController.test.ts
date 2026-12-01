@@ -1,9 +1,7 @@
 import { Request, Response } from 'express'
 import AssessmentsInProgressController from './assessmentsInProgressController'
-import { Page } from '../services/auditService'
 
 describe('assessmentsInProgressController', () => {
-  let auditService: { logPageView: jest.Mock }
   let csraService: { getAssessmentsInProgress: jest.Mock }
   let manageUsersService: { getUserDetails: jest.Mock }
   const expectedAssessmentsInProgress = {
@@ -39,10 +37,6 @@ describe('assessmentsInProgressController', () => {
   }
 
   beforeEach(() => {
-    auditService = {
-      logPageView: jest.fn().mockResolvedValue(null),
-    }
-
     csraService = {
       getAssessmentsInProgress: jest.fn().mockResolvedValue(expectedAssessmentsInProgress),
     }
@@ -61,7 +55,7 @@ describe('assessmentsInProgressController', () => {
   })
 
   it('stores display names in res.locals and only looks up each username once', async () => {
-    const controller = new AssessmentsInProgressController({ auditService, csraService, manageUsersService } as any)
+    const controller = new AssessmentsInProgressController({ csraService, manageUsersService } as any)
 
     const req = { id: 'request-id-123' } as any
     const res = {
@@ -73,11 +67,6 @@ describe('assessmentsInProgressController', () => {
     } as any
 
     await controller.index(req, res, jest.fn())
-
-    expect(auditService.logPageView).toHaveBeenCalledWith(Page.ASSESSMENTS_IN_PROGRESS, {
-      who: 'USER1',
-      correlationId: 'request-id-123',
-    })
 
     expect(manageUsersService.getUserDetails).toHaveBeenCalledTimes(2)
     expect(manageUsersService.getUserDetails).toHaveBeenCalledWith('USER1', 'JBLOGGS')
@@ -102,7 +91,7 @@ describe('assessmentsInProgressController', () => {
       return Promise.resolve({ name: 'Joe Bloggs' })
     })
 
-    const controller = new AssessmentsInProgressController({ auditService, csraService, manageUsersService } as any)
+    const controller = new AssessmentsInProgressController({ csraService, manageUsersService } as any)
 
     const req = { id: 'request-id-456' } as any
     const res = {
@@ -136,7 +125,7 @@ describe('assessmentsInProgressController', () => {
       render: jest.fn(),
     } as unknown as Response
 
-    const controller = new AssessmentsInProgressController({ auditService, csraService, manageUsersService } as any)
+    const controller = new AssessmentsInProgressController({ csraService, manageUsersService } as any)
     await controller.index({} as Request, res, jest.fn())
 
     expect(res.render).toHaveBeenCalledWith(
@@ -157,7 +146,7 @@ describe('assessmentsInProgressController', () => {
       render: jest.fn(),
     } as unknown as Response
 
-    const controller = new AssessmentsInProgressController({ auditService, csraService, manageUsersService } as any)
+    const controller = new AssessmentsInProgressController({ csraService, manageUsersService } as any)
     await controller.index({} as Request, res, jest.fn())
 
     expect(res.render).toHaveBeenCalledWith(

@@ -1,15 +1,9 @@
 import DueForReviewController from './dueForReviewController'
-import { Page } from '../services/auditService'
 
 describe('dueForReviewController', () => {
-  let auditService: { logPageView: jest.Mock }
   let csraService: { getHighRiskDueForReview: jest.Mock }
 
   beforeEach(() => {
-    auditService = {
-      logPageView: jest.fn().mockResolvedValue(null),
-    }
-
     csraService = {
       getHighRiskDueForReview: jest.fn().mockResolvedValue({
         content: [],
@@ -24,7 +18,7 @@ describe('dueForReviewController', () => {
   })
 
   it('renders due-for-review page with default query values', async () => {
-    const controller = new DueForReviewController({ auditService, csraService } as any)
+    const controller = new DueForReviewController({ csraService } as any)
 
     const req = {
       id: 'request-id-123',
@@ -40,11 +34,6 @@ describe('dueForReviewController', () => {
     } as any
 
     await controller.index(req, res, jest.fn())
-
-    expect(auditService.logPageView).toHaveBeenCalledWith(Page.DUE_FOR_REVIEW, {
-      who: 'USER1',
-      correlationId: 'request-id-123',
-    })
 
     expect(csraService.getHighRiskDueForReview).toHaveBeenCalledWith('USER1', 'MDI', {
       ratingTypes: ['HIGH_GENERAL', 'HIGH_GENERAL_INTERIM', 'HIGH_SPECIFIC', 'HIGH_SPECIFIC_INTERIM', 'HIGH'],
@@ -68,7 +57,7 @@ describe('dueForReviewController', () => {
   })
 
   it('parses and submits selected filters and sort values', async () => {
-    const controller = new DueForReviewController({ auditService, csraService } as any)
+    const controller = new DueForReviewController({ csraService } as any)
 
     const req = {
       id: 'request-id-456',
@@ -116,7 +105,7 @@ describe('dueForReviewController', () => {
   })
 
   it('sets res.locals.errors and inline error props for invalid date inputs', async () => {
-    const controller = new DueForReviewController({ auditService, csraService } as any)
+    const controller = new DueForReviewController({ csraService } as any)
 
     const req = {
       id: 'request-id-789',

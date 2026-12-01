@@ -1,18 +1,16 @@
 import { type RequestHandler } from 'express'
 
 import type { Services } from '../services'
-import { Page } from '../services/auditService'
 import { canAdminister } from '../middleware/requireAdminRole'
 import logger from '../../logger'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService'>
+type Dependencies = Pick<Services, 'csraService'>
 
 export default class IndexController {
   constructor(private readonly dependencies: Dependencies) {}
 
   index: RequestHandler = async (req, res) => {
-    const { auditService, csraService } = this.dependencies
-    await auditService.logPageView(Page.INDEX, { who: res.locals.user.username, correlationId: req.id })
+    const { csraService } = this.dependencies
 
     const activeCaseloadId = res.locals.feComponents?.sharedData?.activeCaseLoad?.caseLoadId
 

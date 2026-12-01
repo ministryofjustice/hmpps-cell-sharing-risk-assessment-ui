@@ -1,19 +1,17 @@
 import { type RequestHandler } from 'express'
 
 import type { Services } from '../services'
-import { Page } from '../services/auditService'
 import logger from '../../logger'
 import { toArray } from '../utils/queryUtils'
 import { CsraArrivalType } from '../data/csraApiTypes'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService'>
+type Dependencies = Pick<Services, 'csraService'>
 
 export default class RecentArrivalsController {
   constructor(private readonly dependencies: Dependencies) {}
 
   index: RequestHandler = async (req, res, next) => {
-    const { auditService, csraService } = this.dependencies
-    await auditService.logPageView(Page.RECENT_ARRIVALS, { who: res.locals.user.username, correlationId: req.id })
+    const { csraService } = this.dependencies
 
     try {
       const prisonId = res.locals.feComponents?.sharedData?.activeCaseLoad?.caseLoadId

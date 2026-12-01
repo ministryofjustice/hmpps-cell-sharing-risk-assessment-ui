@@ -1,5 +1,4 @@
 import IndexController from './indexController'
-import { Page } from '../services/auditService'
 import { Role } from '../utils/roles'
 
 describe('indexController', () => {
@@ -7,11 +6,7 @@ describe('indexController', () => {
     getRatingSummary: jest.fn(),
   }
 
-  const auditService = {
-    logPageView: jest.fn(),
-  }
-
-  const controller = () => new IndexController({ auditService, csraService } as any)
+  const controller = () => new IndexController({ csraService } as any)
 
   const request = (id = 'request-id-123') => ({ id }) as any
 
@@ -31,7 +26,6 @@ describe('indexController', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
-    auditService.logPageView.mockResolvedValue(null)
     csraService.getRatingSummary.mockResolvedValue({
       prisonId: 'MDI',
       total: 1015,
@@ -45,11 +39,6 @@ describe('indexController', () => {
     const res = response()
 
     await controller().index(request(), res, jest.fn())
-
-    expect(auditService.logPageView).toHaveBeenCalledWith(Page.INDEX, {
-      who: 'user1',
-      correlationId: 'request-id-123',
-    })
 
     expect(res.render).toHaveBeenCalledWith('pages/index', {
       title: 'Cell sharing risk assessment (CSRA)',

@@ -4,7 +4,7 @@ import RecentArrivalsController from '../controllers/recentArrivalsController'
 import addBreadcrumb from '../middleware/addBreadcrumb'
 import type { Services } from '../services'
 
-export default function recentArrivalsRouter(services: Pick<Services, 'auditService' | 'csraService'>): Router {
+export default function recentArrivalsRouter(services: Pick<Services, 'csraService'>): Router {
   const router = Router()
   const controller = new RecentArrivalsController(services)
 
