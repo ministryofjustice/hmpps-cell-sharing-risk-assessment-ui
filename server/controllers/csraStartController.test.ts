@@ -5,7 +5,7 @@ describe('csraStartController', () => {
     startCsraAssessment: jest.fn(),
   }
 
-  const controller = () => csraStartController({ auditService: {} as never, csraService } as never)
+  const controller = () => csraStartController({ csraService } as never)
 
   const request = () => ({ id: 'request-id-123', query: {} }) as any
 

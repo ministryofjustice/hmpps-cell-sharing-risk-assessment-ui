@@ -1,20 +1,15 @@
 import { type RequestHandler } from 'express'
 import type { Services } from '../services'
-import { Page } from '../services/auditService'
 import logger from '../../logger'
 import { populateUserDisplayNames } from '../utils/populateUserDisplayNames'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService' | 'manageUsersService'>
+type Dependencies = Pick<Services, 'csraService' | 'manageUsersService'>
 
 export default class AssessmentsInProgressController {
   constructor(private readonly dependencies: Dependencies) {}
 
   index: RequestHandler = async (req, res, next) => {
-    const { auditService, csraService, manageUsersService } = this.dependencies
-    await auditService.logPageView(Page.ASSESSMENTS_IN_PROGRESS, {
-      who: res.locals.user.username,
-      correlationId: req.id,
-    })
+    const { csraService, manageUsersService } = this.dependencies
 
     try {
       const { assessmentStarted, provisionalRatingEntered } = await csraService.getAssessmentsInProgress(

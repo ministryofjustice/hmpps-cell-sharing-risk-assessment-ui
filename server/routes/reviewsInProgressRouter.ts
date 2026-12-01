@@ -5,7 +5,7 @@ import addBreadcrumb from '../middleware/addBreadcrumb'
 import type { Services } from '../services'
 
 export default function reviewsInProgressRouter(
-  services: Pick<Services, 'auditService' | 'csraService' | 'manageUsersService'>,
+  services: Pick<Services, 'csraService' | 'manageUsersService'>,
 ): Router {
   const router = Router()
   const controller = new ReviewsInProgressController(services)

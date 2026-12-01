@@ -1,7 +1,7 @@
 import type { Express } from 'express'
 import request from 'supertest'
 import { appWithAllRoutes, flashProvider, user } from './testutils/appSetup'
-import AuditService, { Page } from '../services/auditService'
+import AuditService from '../services/auditService'
 import CsraService from '../services/csraService'
 import PrisonerSearchService from '../services/prisonerSearchService'
 import ManageUsersService from '../services/manageUsersService'
@@ -224,18 +224,12 @@ describe.each(['/prisoner/A1234BC/warrants', '/prisoner/A1234BC/csra/assessment-
 
 describe('GET /', () => {
   it('should render index page', () => {
-    auditService.logPageView.mockResolvedValue(null)
-
     return request(app)
       .get('/')
       .expect('Content-Type', /html/)
       .expect(200)
       .expect(res => {
         expect(res.text).toContain('Cell sharing risk assessment (CSRA)')
-        expect(auditService.logPageView).toHaveBeenCalledWith(Page.INDEX, {
-          who: user.username,
-          correlationId: expect.any(String),
-        })
       })
   })
 })
@@ -1072,7 +1066,6 @@ describe('breadcrumbs', () => {
   const trail = (html: string) => html.match(/<nav class="govuk-breadcrumbs.*?<\/nav>/s)?.[0] ?? ''
 
   beforeEach(() => {
-    auditService.logPageView.mockResolvedValue(null)
     prisonerSearchService.getPrisoner.mockResolvedValue(prisoner)
     csraService.getCurrentRating.mockResolvedValue({
       prisonerNumber: 'A1234BC',
@@ -1282,7 +1275,6 @@ describe('Admin - manage enabled prisons', () => {
     flashProvider.mockReturnValue([])
     csraService.getAllAgencies.mockResolvedValue(agencies)
     prisonApiService.getNomisReadings.mockResolvedValue(consistent())
-    auditService.logPageView.mockResolvedValue(null)
     auditService.logAuditEvent.mockResolvedValue(null)
   })
 
@@ -1297,10 +1289,6 @@ describe('Admin - manage enabled prisons', () => {
           expect(res.text).toContain('CSRA is switched on for 1 of 2 prisons.')
           expect(res.text).toContain('Leeds (HMP)')
           expect(res.text).toContain('Moorland (HMP)')
-          expect(auditService.logPageView).toHaveBeenCalledWith(Page.ADMIN_PRISONS, {
-            who: adminUser.username,
-            correlationId: expect.any(String),
-          })
         })
     })
 

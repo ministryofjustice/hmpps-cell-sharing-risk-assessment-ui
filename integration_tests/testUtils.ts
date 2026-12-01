@@ -2,9 +2,9 @@ import { Page } from '@playwright/test'
 import tokenVerification from './mockApis/tokenVerification'
 import hmppsAuth, { type UserToken } from './mockApis/hmppsAuth'
 import componentApi from './mockApis/componentApi'
-import { resetStubs } from './mockApis/wiremock'
+import { getSentAuditEvents, resetStubs, stubAuditSqs } from './mockApis/wiremock'
 
-export { resetStubs }
+export { getSentAuditEvents, resetStubs }
 
 const DEFAULT_ROLES = ['ROLE_SOME_REQUIRED_ROLE']
 
@@ -36,6 +36,8 @@ export const login = async (
     tokenVerification.stubVerifyToken(active),
     // The DPS shared header/footer are fetched by getFrontendComponents on every authenticated page.
     ...(activeCaseLoad === undefined ? [componentApi.stubComponents()] : [componentApi.stubComponents(activeCaseLoad)]),
+    // Page views are sent to the HMPPS Audit queue, which the tests stub in WireMock
+    stubAuditSqs(),
   ])
   await attemptHmppsAuthLogin(page)
 }

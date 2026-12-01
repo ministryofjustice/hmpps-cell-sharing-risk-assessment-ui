@@ -1,15 +1,9 @@
 import AllPrisonersController from './allPrisonersController'
-import { Page } from '../services/auditService'
 
 describe('allPrisonersController', () => {
-  let auditService: { logPageView: jest.Mock }
   let csraService: { getPrisonPrisoners: jest.Mock }
 
   beforeEach(() => {
-    auditService = {
-      logPageView: jest.fn().mockResolvedValue(null),
-    }
-
     csraService = {
       getPrisonPrisoners: jest.fn().mockResolvedValue({
         content: [
@@ -36,7 +30,7 @@ describe('allPrisonersController', () => {
   })
 
   it('renders the all prisoners page with default query values', async () => {
-    const controller = new AllPrisonersController({ auditService, csraService } as any)
+    const controller = new AllPrisonersController({ csraService } as any)
 
     const req = {
       id: 'request-id-123',
@@ -52,11 +46,6 @@ describe('allPrisonersController', () => {
     } as any
 
     await controller.index(req, res, jest.fn())
-
-    expect(auditService.logPageView).toHaveBeenCalledWith(Page.ALL_PRISONERS, {
-      who: 'USER1',
-      correlationId: 'request-id-123',
-    })
 
     expect(csraService.getPrisonPrisoners).toHaveBeenCalledWith('USER1', 'MDI', {
       ratings: undefined,
@@ -98,7 +87,7 @@ describe('allPrisonersController', () => {
       totalPages: 3,
     })
 
-    const controller = new AllPrisonersController({ auditService, csraService } as any)
+    const controller = new AllPrisonersController({ csraService } as any)
 
     const req = {
       id: 'request-id-456',
@@ -152,7 +141,7 @@ describe('allPrisonersController', () => {
   })
 
   it('ignores invalid sort and filter query values, falling back to defaults', async () => {
-    const controller = new AllPrisonersController({ auditService, csraService } as any)
+    const controller = new AllPrisonersController({ csraService } as any)
 
     const req = {
       id: 'request-id-789',

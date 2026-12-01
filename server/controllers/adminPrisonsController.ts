@@ -1,7 +1,7 @@
 import { type RequestHandler } from 'express'
 
 import type { Services } from '../services'
-import { AdminAction, Page } from '../services/auditService'
+import { AdminAction } from '../services/auditService'
 import {
   activeSuccessMessage,
   ALL_AGENCIES,
@@ -50,7 +50,7 @@ export default class AdminPrisonsController {
    * the admin role.
    */
   list: RequestHandler = async (req, res) => {
-    const { auditService, csraService, prisonApiService } = this.dependencies
+    const { csraService, prisonApiService } = this.dependencies
     const { username } = res.locals.user
     const search = typeof req.query.q === 'string' ? req.query.q.trim() : ''
 
@@ -73,8 +73,6 @@ export default class AdminPrisonsController {
           )
         : agencies
     ).map(agency => ({ ...agency, nomis: nomisState(agency.agencyId, agency.active) }))
-
-    await auditService.logPageView(Page.ADMIN_PRISONS, { who: username, correlationId: req.id })
 
     return res.render('pages/admin/prisons', {
       title: 'Manage enabled prisons',

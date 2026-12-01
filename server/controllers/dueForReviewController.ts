@@ -2,12 +2,11 @@ import { type RequestHandler } from 'express'
 import { getHighRiskRatingOptions } from '../utils/utils'
 
 import type { Services } from '../services'
-import { Page } from '../services/auditService'
 import logger from '../../logger'
 import { parseUkDate, validateUkDate, REVIEWABLE_RATING_TYPES, type UkDateValidationError } from '../utils/utils'
 import { firstQueryValue, toArray } from '../utils/queryUtils'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService'>
+type Dependencies = Pick<Services, 'csraService'>
 
 const buildDateValidationMessage = (fieldLabel: string, errorType: UkDateValidationError): string => {
   const label = `'${fieldLabel}'`
@@ -39,8 +38,7 @@ export default class DueForReviewController {
   constructor(private readonly dependencies: Dependencies) {}
 
   index: RequestHandler = async (req, res, next) => {
-    const { auditService, csraService } = this.dependencies
-    await auditService.logPageView(Page.DUE_FOR_REVIEW, { who: res.locals.user.username, correlationId: req.id })
+    const { csraService } = this.dependencies
 
     try {
       const selectedRatingTypes = toArray(req.query.ratingType)

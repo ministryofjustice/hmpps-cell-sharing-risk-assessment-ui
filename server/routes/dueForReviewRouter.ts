@@ -4,7 +4,7 @@ import DueForReviewController from '../controllers/dueForReviewController'
 import addBreadcrumb from '../middleware/addBreadcrumb'
 import type { Services } from '../services'
 
-export default function dueForReviewRouter(services: Pick<Services, 'auditService' | 'csraService'>): Router {
+export default function dueForReviewRouter(services: Pick<Services, 'csraService'>): Router {
   const router = Router()
   const controller = new DueForReviewController(services)
 
