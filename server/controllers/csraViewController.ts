@@ -3,7 +3,6 @@ import { NotFound } from 'http-errors'
 
 import flowConfig from '../lib/transactionFlow/assessmentConfig'
 import type { Services } from '../services'
-import { Page } from '../services/auditService'
 import { getAnswersFromAssessmentStage } from './getAnswersFromAssessment'
 import getOffenceEvidenceMap from '../utils/getOffenceEvidenceMap'
 import {
@@ -18,10 +17,9 @@ import { convertToTitleCase } from '../utils/utils'
 import { createLegacyQuestionsRows, createSummaryRows, SummaryRow } from '../utils/csraReviewSummaryRows'
 import config from '../config'
 
-type Dependencies = Pick<Services, 'auditService' | 'changeSomeonesCellService' | 'csraService' | 'manageUsersService'>
+type Dependencies = Pick<Services, 'changeSomeonesCellService' | 'csraService' | 'manageUsersService'>
 
 export default function csraViewController({
-  auditService,
   changeSomeonesCellService,
   csraService,
   manageUsersService,
@@ -135,13 +133,6 @@ export default function csraViewController({
     if (detailedRating.legacy?.questions?.length) {
       legacyQuestionsRows = createLegacyQuestionsRows({ questions: detailedRating.legacy.questions })
     }
-
-    await auditService.logPageView(Page.PRISONER_CSRA_VIEW, {
-      who: username,
-      subjectId: prisoner.prisonerNumber,
-      subjectType: 'PRISONER_ID',
-      correlationId: req.id,
-    })
 
     res.render('pages/csraView', {
       ...locals,

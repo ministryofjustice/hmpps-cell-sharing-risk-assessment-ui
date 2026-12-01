@@ -5,10 +5,9 @@ import { availableReviewReasons, reasonQuestion, reviewSteps } from '../lib/tran
 import { eraseRemovedSteps, validateStep } from '../lib/transactionFlow/stepSubmission'
 import { findNextAvailableStep, findNextUnansweredStep, findPreviousStep } from '../lib/transactionFlow/stepNavigation'
 import type { Services } from '../services'
-import { Page } from '../services/auditService'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService'>
+type Dependencies = Pick<Services, 'csraService'>
 
 const isReason = (value: unknown): value is CsraReviewReason =>
   typeof value === 'string' && reasonQuestion.items.some(item => item.value === value)
@@ -27,17 +26,7 @@ function reasonSessionKey(prisonerNumber: string, reviewId?: string) {
   return reviewId ? `${prisonerNumber}:${reviewId}` : prisonerNumber
 }
 
-export default function reviewQuestionController({ auditService, csraService }: Dependencies) {
-  const render = async (req: Request, res: Response, options: object) => {
-    await auditService.logPageView(Page.PRISONER_CSRA_REVIEW, {
-      who: res.locals.user.username,
-      subjectId: res.locals.prisoner.prisonerNumber,
-      subjectType: 'PRISONER_NUMBER',
-      correlationId: req.id,
-    })
-    res.render('pages/reviewQuestion', options)
-  }
-
+export default function reviewQuestionController({ csraService }: Dependencies) {
   const configuredStep = (persistence: 'stage-reason' | 'create') => {
     const configured = reviewSteps.find(item => item.persistence === persistence)
     if (!configured) throw new Error(`Missing review ${persistence} step`)
@@ -163,7 +152,7 @@ export default function reviewQuestionController({ auditService, csraService }: 
     } else if (previousPath && !(review?.interimResult && previousPath === reasonStep.path)) {
       backLink = `${base}/${previousPath}`
     }
-    await render(req, res, {
+    res.render('pages/reviewQuestion', {
       title: step.title ?? 'Review questions',
       kind: persistence === 'pending' ? 'pending' : undefined,
       reviewStarted: !!review,
@@ -210,7 +199,7 @@ export default function reviewQuestionController({ auditService, csraService }: 
       answers,
       questions.map(item => item.step),
     )
-    await render(req, res, {
+    res.render('pages/reviewQuestion', {
       title: 'Review in progress',
       kind: 'overview',
       questions: questions.flatMap(({ step, path }) =>

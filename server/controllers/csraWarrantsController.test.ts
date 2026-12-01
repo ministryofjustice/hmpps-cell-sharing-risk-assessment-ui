@@ -1,6 +1,5 @@
 import csraWarrantsController, { csraWarrantFileController } from './csraWarrantsController'
 import config from '../config'
-import { Page } from '../services/auditService'
 
 const ASSESSMENT_ID = 'assessment-123'
 const BASE_PATH = `/prisoner/A1234BC/csra/${ASSESSMENT_ID}`
@@ -21,7 +20,6 @@ describe('csraWarrantsController', () => {
     getWarrants: jest.fn(),
     getWarrantFile: jest.fn(),
   }
-  const auditService = { logPageView: jest.fn().mockResolvedValue(null) }
 
   const request = (query: Record<string, string> = {}, params: Record<string, string> = {}) =>
     ({
@@ -50,7 +48,7 @@ describe('csraWarrantsController', () => {
   })
 
   describe('the warrants page', () => {
-    const controller = () => csraWarrantsController({ auditService, warrantsService } as never)
+    const controller = () => csraWarrantsController({ warrantsService } as never)
 
     it('renders the prisoner’s warrants', async () => {
       const res = response()
@@ -139,7 +137,7 @@ describe('csraWarrantsController', () => {
       expect(warrantsService.getWarrants).toHaveBeenCalledWith('user1', 'A1234BC', 'recent')
     })
 
-    it('redirects to the task list without rendering or auditing a warrants page when there are none', async () => {
+    it('redirects to the task list without rendering a warrants page when there are none', async () => {
       warrantsService.getWarrants.mockResolvedValue([])
       const res = response()
 
@@ -147,16 +145,6 @@ describe('csraWarrantsController', () => {
 
       expect(res.redirect).toHaveBeenCalledWith(BASE_PATH)
       expect(res.render).not.toHaveBeenCalled()
-      expect(auditService.logPageView).not.toHaveBeenCalled()
-    })
-
-    it('audits the page view', async () => {
-      await controller()(request(), response(), jest.fn())
-
-      expect(auditService.logPageView).toHaveBeenCalledWith(
-        Page.PRISONER_CSRA_WARRANTS,
-        expect.objectContaining({ who: 'user1', subjectId: 'A1234BC', subjectType: 'PRISONER_ID' }),
-      )
     })
 
     it('404s when the feature flag is off', async () => {
@@ -215,7 +203,6 @@ describe('csraWarrantsController', () => {
 
         expect(res.redirect).toHaveBeenCalledWith('/prisoner/A1234BC')
         expect(res.render).not.toHaveBeenCalled()
-        expect(auditService.logPageView).not.toHaveBeenCalled()
       })
 
       it('still 404s when the feature flag is off', async () => {

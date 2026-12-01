@@ -2,13 +2,12 @@ import { type RequestHandler } from 'express'
 
 import { NotFound } from 'http-errors'
 import type { Services } from '../services'
-import { Page } from '../services/auditService'
 import config from '../config'
 import type { WarrantSort } from '../services/warrantsService'
 import logger from '../../logger'
 import { buildPagination, parsePageNumber } from '../utils/utils'
 
-type Dependencies = Pick<Services, 'auditService' | 'warrantsService'>
+type Dependencies = Pick<Services, 'warrantsService'>
 
 const WARRANTS_PAGE_SIZE = 20
 
@@ -27,7 +26,6 @@ function assertEnabled() {
  * "Warrants available in DPS": all of the prisoner's court warrants, each linking to its PDF.
  */
 export default function csraWarrantsController({
-  auditService,
   warrantsService,
 }: Dependencies): RequestHandler<{ prisonerNumber: string; assessmentId?: string }> {
   return async (req, res) => {
@@ -58,13 +56,6 @@ export default function csraWarrantsController({
       logger.warn('Warrants page number is out of range; using page %s', page)
     }
     const pagination = buildPagination(page, totalPages, warrants.length, WARRANTS_PAGE_SIZE, `sort=${sort}`)
-
-    await auditService.logPageView(Page.PRISONER_CSRA_WARRANTS, {
-      who: username,
-      subjectId: prisoner.prisonerNumber,
-      subjectType: 'PRISONER_ID',
-      correlationId: req.id,
-    })
 
     res.render('pages/csraWarrants', {
       prisoner,

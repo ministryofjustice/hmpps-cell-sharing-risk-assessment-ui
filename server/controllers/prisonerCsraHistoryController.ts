@@ -2,7 +2,6 @@ import { type RequestHandler } from 'express'
 
 import type { CsraReviewHistory } from '../data/csraApiTypes'
 import type { Services } from '../services'
-import { Page } from '../services/auditService'
 import {
   buildPagination,
   formatMonthYear,
@@ -13,7 +12,7 @@ import {
 } from '../utils/utils'
 import { populateUserDisplayNames } from '../utils/populateUserDisplayNames'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService' | 'manageUsersService'>
+type Dependencies = Pick<Services, 'csraService' | 'manageUsersService'>
 
 const buildDateValidationMessage = (
   fieldLabel: string,
@@ -66,7 +65,7 @@ export default class PrisonerCsraHistoryController {
   constructor(private readonly dependencies: Dependencies) {}
 
   index: RequestHandler<{ prisonerNumber: string }> = async (req, res) => {
-    const { auditService, csraService, manageUsersService } = this.dependencies
+    const { csraService, manageUsersService } = this.dependencies
     const { prisonerNumber } = req.params
     const { username } = res.locals.user
     const { prisoner } = res.locals
@@ -90,13 +89,6 @@ export default class PrisonerCsraHistoryController {
     if (interimReviewerUsernames.length) {
       await populateUserDisplayNames(res.locals, manageUsersService, username, interimReviewerUsernames)
     }
-
-    await auditService.logPageView(Page.PRISONER_CSRA_HISTORY, {
-      who: username,
-      subjectId: prisonerNumber,
-      subjectType: 'PRISONER_ID',
-      correlationId: req.id,
-    })
 
     const baseQueryParams = new URLSearchParams()
     // Pagination links are built from these, so the worklist the prisoner was reached from has to be

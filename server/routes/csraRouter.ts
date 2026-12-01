@@ -16,12 +16,7 @@ import csraReviewProvisionalController from '../controllers/csraReviewProvisiona
 export default function csraRouter(
   services: Pick<
     Services,
-    | 'auditService'
-    | 'changeSomeonesCellService'
-    | 'csraService'
-    | 'manageUsersService'
-    | 'prisonApiService'
-    | 'warrantsService'
+    'changeSomeonesCellService' | 'csraService' | 'manageUsersService' | 'prisonApiService' | 'warrantsService'
   >,
 ): Router {
   const router = Router({ mergeParams: true })

@@ -2,11 +2,10 @@ import type { Request, Response } from 'express'
 import PrisonerCsraHistoryController from './prisonerCsraHistoryController'
 
 describe('PrisonerCsraHistoryController', () => {
-  const auditService = { logPageView: jest.fn().mockResolvedValue(null) }
   const csraService = { getHistory: jest.fn() }
   const manageUsersService = { getUserDetails: jest.fn() }
 
-  const controller = () => new PrisonerCsraHistoryController({ auditService, csraService, manageUsersService } as any)
+  const controller = () => new PrisonerCsraHistoryController({ csraService, manageUsersService } as any)
 
   const request = (query: Request['query']) =>
     ({
