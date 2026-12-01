@@ -22,5 +22,4 @@ generic-service:
     DOCUMENT_API_URL: 'https://document-api.hmpps.service.justice.gov.uk'
     # Set to 'false' to disable court warrants without a code change.
     WARRANTS_ENABLED: 'true'
-    AUDIT_ENABLED: "false"
     NOMIS_CSRA_MODULES: "OCDNOQUE,OIDCAPPR"
