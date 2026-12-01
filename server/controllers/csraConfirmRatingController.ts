@@ -1,7 +1,6 @@
 import { Request, Response } from 'express'
 
 import type { Services } from '../services'
-import { Page } from '../services/auditService'
 import required from '../lib/transactionFlow/validations/required'
 import validDate from '../lib/transactionFlow/validations/validDate'
 import futureDate from '../lib/transactionFlow/validations/futureDate'
@@ -21,7 +20,7 @@ import { appendReferrers } from '../utils/breadcrumbOrigins'
 import FeComponentsService from '../services/feComponentsService'
 import ValidationFunction from '../lib/transactionFlow/validations/validationFunction'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService'>
+type Dependencies = Pick<Services, 'csraService'>
 
 const selectedCategories = <Category extends string>(value: unknown, categories: readonly Category[]): Category[] => {
   let selections: unknown[]
@@ -75,7 +74,6 @@ export default class CsraConfirmRatingController extends CsraFormController<Csra
   constructor(services: Dependencies) {
     super(
       {
-        auditPage: Page.PRISONER_CSRA_CONFIRM_RATING,
         validators: {
           assessmentComment: { validators: [required('Enter an assessment comment')] },
           nextReviewDate: {

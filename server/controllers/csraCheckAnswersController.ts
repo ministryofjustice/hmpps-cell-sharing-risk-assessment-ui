@@ -4,16 +4,14 @@ import { NotFound } from 'http-errors'
 import type { Services } from '../services'
 import getAnswersFromAssessment, { getAnswersFromAssessmentStage } from './getAnswersFromAssessment'
 import flowConfig from '../lib/transactionFlow/assessmentConfig'
-import { Page } from '../services/auditService'
 import { AssessmentSubmitType, getAssessmentSubmitStatus } from '../utils/getAssessmentSubmitStatus'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 import getOffenceEvidenceMap from '../utils/getOffenceEvidenceMap'
 import renderCsraAssessmentSubmitted from '../utils/renderCsraAssessmentSubmitted'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService'>
+type Dependencies = Pick<Services, 'csraService'>
 
 export default function csraCheckAnswersController({
-  auditService,
   csraService,
 }: Dependencies): RequestHandler<{ prisonerNumber: string; assessmentId: string }> {
   return async (req, res, _next) => {
@@ -42,13 +40,6 @@ export default function csraCheckAnswersController({
       res.redirect(assessmentUrl)
       return
     }
-
-    await auditService.logPageView(Page.PRISONER_CSRA_CHECK_ANSWERS, {
-      who: username,
-      subjectId: assessmentId,
-      subjectType: 'ASSESSMENT_ID',
-      correlationId: req.id,
-    })
 
     res.render('pages/csraCheckAnswers', {
       prisoner,

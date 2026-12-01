@@ -1,19 +1,17 @@
 import { Request, Response } from 'express'
 
 import type { Services } from '../services'
-import { Page } from '../services/auditService'
 import { AssessmentSubmitType } from '../utils/getAssessmentSubmitStatus'
 import CsraFormController, { CsraFormParamType } from './csraFormController'
 import required from '../lib/transactionFlow/validations/required'
 import { appendReferrers } from '../utils/breadcrumbOrigins'
 
-type Dependencies = Pick<Services, 'auditService' | 'csraService'>
+type Dependencies = Pick<Services, 'csraService'>
 
 export default class CsraSelectRatingController extends CsraFormController<CsraFormParamType> {
   constructor(services: Dependencies) {
     super(
       {
-        auditPage: Page.PRISONER_CSRA_SELECT_RATING,
         validators: {
           selectedRating: { validators: [required('Select a CSRA rating')] },
         },

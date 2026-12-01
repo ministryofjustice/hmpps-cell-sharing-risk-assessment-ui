@@ -35,11 +35,7 @@ describe('csraQuestionController', () => {
     updateCsraAssessment: jest.fn(),
   }
 
-  const auditService = {
-    logPageView: jest.fn().mockResolvedValue(null),
-  }
-
-  const controller = () => csraQuestionController({ auditService, csraService } as never)
+  const controller = () => csraQuestionController({ csraService } as never)
 
   const request = (
     method: 'GET' | 'POST' = 'GET',
@@ -83,15 +79,6 @@ describe('csraQuestionController', () => {
     await controller()(request(), res, jest.fn())
 
     expect(csraService.getCsraAssessment).toHaveBeenCalledWith('user1', 'A1234BC', ASSESSMENT_ID)
-    expect(auditService.logPageView).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        who: 'user1',
-        subjectId: ASSESSMENT_ID,
-        subjectType: 'ASSESSMENT_ID',
-        correlationId: 'request-id-123',
-      }),
-    )
     expect(res.render).toHaveBeenCalledWith(
       'pages/csraQuestion',
       expect.objectContaining({
@@ -163,7 +150,6 @@ describe('csraQuestionController', () => {
       returnLink: '/prisoner/A1234BC',
     })
     expect(csraService.updateCsraAssessment).not.toHaveBeenCalled()
-    expect(auditService.logPageView).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -299,15 +285,6 @@ describe('csraQuestionController', () => {
     await controller()(request('POST'), res, jest.fn())
 
     expect(csraService.updateCsraAssessment).not.toHaveBeenCalled()
-    expect(auditService.logPageView).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        who: 'user1',
-        subjectId: ASSESSMENT_ID,
-        subjectType: 'ASSESSMENT_ID',
-        correlationId: 'request-id-123',
-      }),
-    )
     expect(res.render).toHaveBeenCalledWith(
       'pages/csraQuestion',
       expect.objectContaining({
@@ -913,7 +890,7 @@ describe('csraQuestionController', () => {
     const next = jest.fn()
 
     await expect(
-      csraQuestionController({ auditService, csraService } as never)(
+      csraQuestionController({ csraService } as never)(
         {
           id: 'request-id-123',
           method: 'GET',
