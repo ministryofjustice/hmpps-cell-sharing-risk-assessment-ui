@@ -2,8 +2,8 @@ generic-service:
   nameOverride: hmpps-cell-sharing-risk-assessment-ui
   productId: 'DPS126' # productId for the product that this belongs too, i.e. DPS001, see README.md for details
 
-  # the IRSA service account name for accessing AWS resources
-  # serviceAccountName: "hmpps-cell-sharing-risk-assessment-ui"
+  # the IRSA service account, which can send to the HMPPS Audit queue
+  serviceAccountName: "hmpps-cell-sharing-risk-assessment-ui"
 
   replicaCount: 4
 
@@ -63,8 +63,9 @@ generic-service:
     REDIS_ENABLED: 'true'
     REDIS_TLS_ENABLED: 'true'
     TOKEN_VERIFICATION_ENABLED: 'true'
+    AUDIT_ENABLED: 'true'
     AUDIT_SQS_REGION: 'eu-west-2'
-    AUDIT_SERVICE_NAME: 'DPS126' # Your audit service name
+    AUDIT_SERVICE_NAME: 'hmpps-cell-sharing-risk-assessment-ui'
     # CSRA API sometimes exceeds the default timeout of 5 seconds
     CSRA_API_TIMEOUT_RESPONSE: 20000
     CSRA_API_TIMEOUT_DEADLINE: 20000
@@ -89,10 +90,8 @@ generic-service:
       REDIS_AUTH_TOKEN: 'auth_token'
     hmpps-cell-sharing-risk-assessment-ui-application-insights:
       APPLICATIONINSIGHTS_CONNECTION_STRING: "APPLICATIONINSIGHTS_CONNECTION_STRING"
-    # This secret will need to be created in your namespace (note it isn't in hmpps-templates-dev)
-    # IRSA configuration in your namespace will also be required, and then uncomment serviceAccountName above.
-    # sqs-hmpps-audit-secret:
-    #   AUDIT_SQS_QUEUE_URL: 'sqs_queue_url'
+    sqs-hmpps-audit-secret:
+      AUDIT_SQS_QUEUE_URL: 'sqs_queue_url'
 
   allowlist:
     groups:
