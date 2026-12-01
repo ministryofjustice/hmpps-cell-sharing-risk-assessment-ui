@@ -101,20 +101,20 @@ describe('review journey', () => {
       .expect('Location', `${base}/multidisciplinary-team-review`)
     expect(csraService.startCsraReview).not.toHaveBeenCalled()
     const evidencePage = await agent.get(`${base}/evidence`).expect(200)
-    expect(evidencePage.text).toContain('Which evidence sources have you checked?')
-    expect(evidencePage.text).toMatch(/<h1[^>]*>\s*Which evidence sources have you checked\?\s*<\/h1>/)
+    expect(evidencePage.text).toContain('Which evidence sources contain supporting information?')
+    expect(evidencePage.text).toMatch(/<h1[^>]*>\s*Which evidence sources contain supporting information\?\s*<\/h1>/)
     expect(evidencePage.text.match(/<h1\b/g)).toHaveLength(1)
     expect(evidencePage.text).toMatch(/<legend[^>]*class="[^"]*govuk-visually-hidden[^"]*"[^>]*>/)
     expect(evidencePage.text).toMatch(/>\s*DPS\s*<\/label>/)
     const invalid = await agent.post(`${base}/evidence`).type('form').send({ evidenceSources: 'OTHER' }).expect(200)
-    expect(invalid.text).toContain('Enter the other evidence source')
+    expect(invalid.text).toContain('Enter the name of the evidence source')
     expect(csraService.startCsraReview).not.toHaveBeenCalled()
     const result = await agent
       .post(`${base}/evidence`)
       .type('form')
       .send({ evidenceSources: ['PNC', 'OTHER'], otherEvidenceDetail: '  Staff record  ' })
       .expect(302)
-    expect(result.headers.location).toBe(`${base}/review-123`)
+    expect(result.headers.location).toBe('/prisoner/A1234BC')
     expect(csraService.startCsraReview).toHaveBeenCalledWith(user.username, 'A1234BC', 'LEI', {
       reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION',
       evidenceSources: [{ source: 'PNC' }, { source: 'OTHER', details: 'Staff record' }],
@@ -206,7 +206,7 @@ describe('review journey', () => {
 
   it.each([
     ['SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW', 'scheduled-review'],
-    ['SHORT_TERM_HIGH_RISK_REVIEW', 'short-term-review'],
+    ['SHORT_TERM_HIGH_RISK_REVIEW', 'evidence'],
     ['NEW_OR_ADDITIONAL_INFORMATION', 'multidisciplinary-team-review'],
     ['RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', 'multidisciplinary-team-review'],
   ])('stages %s without creating a review and navigates to %s', async (reason, next) => {
@@ -218,7 +218,11 @@ describe('review journey', () => {
       .expect(302)
       .expect('Location', `${base}/${next}`)
     const page = await agent.get(`${base}/${next}`).expect(200)
-    expect(page.text).toContain('The questions for this review are not yet available')
+    if (next === 'evidence') {
+      expect(page.text).toContain('Which evidence sources contain supporting information?')
+    } else {
+      expect(page.text).toContain('The questions for this review are not yet available')
+    }
     expect(page.text).toContain(`href="${base}/reason"`)
     expect(page.text).toContain('href="/prisoner/A1234BC"')
     expect(csraService.startCsraReview).not.toHaveBeenCalled()
@@ -236,6 +240,22 @@ describe('review journey', () => {
     expect(response.text).toContain('Select the reason for review')
     await agent.get(`${base}/evidence`).expect(302).expect('Location', `${base}/reason`)
     expect(csraService.startCsraReview).not.toHaveBeenCalled()
+  })
+
+  it('keeps entered evidence and detail on errors without saving', async () => {
+    const agent = request.agent(app())
+    await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW' }).expect(302)
+    const response = await agent
+      .post(`${base}/evidence`)
+      .type('form')
+      .send({ evidenceSources: ['PNC', 'OTHER', 'INVALID'], otherEvidenceDetail: 'Staff record' })
+      .expect(200)
+    expect(response.text).toContain('Select valid evidence sources')
+    expect(response.text).toMatch(/value="PNC"[^>]*checked/)
+    expect(response.text).toMatch(/value="OTHER"[^>]*checked/)
+    expect(response.text).toMatch(/name="otherEvidenceDetail"[^>]*value="Staff record"/)
+    expect(csraService.startCsraReview).not.toHaveBeenCalled()
+    expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
   })
 
   it('shows the specified error and overview links without saving when nothing is selected', async () => {
@@ -269,6 +289,23 @@ describe('review journey', () => {
     expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
   })
 
+  it('links the prisoner page directly to evidence for an in-progress review', async () => {
+    csraService.getCurrentRating.mockResolvedValue({
+      prisonerNumber: prisoner.prisonerNumber,
+      status: 'COMPLETE',
+      finalRating: 'HIGH_SPECIFIC',
+      provisional: false,
+      riskTo: [],
+      vulnerabilities: [],
+      stages: [],
+      inProgress: { type: 'CSRA_REVIEW', reviewId: 'review-123' },
+    })
+    const page = await request(app()).get('/prisoner/A1234BC?referrer=reviews-in-progress').expect(200)
+    expect(page.text).toContain(`href="${base}/review-123/evidence?referrer=reviews-in-progress"`)
+    expect(page.text).toContain('Continue review')
+    expect(page.text).not.toContain(`${base}/reason`)
+  })
+
   it('supports future review-specific steps without losing saved answers', async () => {
     const question = new RadioQuestion<CsraReviewAnswers>(
       'Review-specific question?',
@@ -296,7 +333,7 @@ describe('review journey', () => {
         .type('form')
         .send({ offenceMurderManslaughterDetail: 'FIRST', version: '3' })
         .expect(302)
-        .expect('Location', `${base}/review-123`)
+        .expect('Location', '/prisoner/A1234BC')
       expect(csraService.updateReviewAnswers).toHaveBeenCalledWith(user.username, 'A1234BC', 'review-123', 'LEI', 3, {
         ...review.stages[0].answers,
         offenceMurderManslaughterDetail: 'FIRST',
@@ -380,7 +417,7 @@ describe('review journey', () => {
         .type('form')
         .send({ offenceAssistingSuicideDetail: 'SECOND', version: '3' })
         .expect(302)
-        .expect('Location', `${base}/review-123`)
+        .expect('Location', '/prisoner/A1234BC')
       expect(csraService.startCsraReview).toHaveBeenCalledTimes(1)
       expect(csraService.updateReviewAnswers).toHaveBeenCalledTimes(2)
     } finally {
@@ -442,47 +479,8 @@ describe('review journey', () => {
     }
   })
 
-  it('clears answers to review steps made inapplicable by a changed reason', async () => {
-    const question = new YesNoWithDetailQuestion<CsraReviewAnswers>(
-      'Review-specific risk?',
-      'offenceMurderManslaughter',
-      'offenceMurderManslaughterDetail',
-    )
-    reviewSteps.push({
-      path: 'question/0',
-      persistence: 'update',
-      step: new Step<CsraReviewAnswers>({ questions: [question] }).dependsOn(
-        'reviewReason',
-        'NEW_OR_ADDITIONAL_INFORMATION',
-      ),
-    })
-    try {
-      const agent = request.agent(app())
-      await agent
-        .post(`${base}/review-123/reason`)
-        .type('form')
-        .send({ reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW' })
-        .expect(302)
-      await agent
-        .post(`${base}/review-123/evidence`)
-        .type('form')
-        .send({ evidenceSources: 'PNC', version: '3' })
-        .expect(302)
-      expect(csraService.updateReviewAnswers).toHaveBeenCalledWith(user.username, 'A1234BC', 'review-123', 'LEI', 3, {
-        ...review.stages[0].answers,
-        reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW',
-        offenceMurderManslaughter: null,
-        offenceMurderManslaughterDetail: null,
-      })
-    } finally {
-      reviewSteps.pop()
-    }
-  })
-
   it('does not show assessment questions in the review', async () => {
-    const overview = await request(app()).get(`${base}/review-123`).expect(200)
-    expect(overview.text).toContain('The review has been saved')
-    expect(overview.text).not.toContain('Is there evidence of murder')
+    await request(app()).get(`${base}/review-123`).expect(302).expect('Location', `${base}/review-123/evidence`)
     await request(app()).get(`${base}/review-123/question/0`).expect(404)
   })
 
@@ -525,10 +523,12 @@ describe('review journey', () => {
     expect(response.text).toMatch(/name="otherEvidenceDetail"[^>]*value="Staff record"/)
   })
 
-  it('stages the changed reason until evidence is saved', async () => {
+  it('redirects attempts to change the reason of an in-progress review to evidence', async () => {
     const agent = request.agent(app())
-    const page = await agent.get(`${base}/review-123/reason`).expect(200)
-    expect(page.text).toContain('New or additional information')
+    await agent
+      .get(`${base}/review-123/reason?referrer=reviews-in-progress`)
+      .expect(302)
+      .expect('Location', `${base}/review-123/evidence?referrer=reviews-in-progress`)
     await agent
       .post(`${base}/review-123/reason`)
       .type('form')
@@ -541,62 +541,219 @@ describe('review journey', () => {
       .type('form')
       .send({ evidenceSources: 'PNC', version: '3' })
       .expect(302)
-      .expect('Location', `${base}/review-123`)
+      .expect('Location', '/prisoner/A1234BC')
     expect(csraService.updateReviewAnswers).toHaveBeenCalledWith(user.username, 'A1234BC', 'review-123', 'LEI', 3, {
       ...review.stages[0].answers,
-      reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW',
     })
   })
 
-  it('does not allow changing the reason after an interim rating', async () => {
+  it('redirects the reason page to evidence after an interim rating', async () => {
     csraService.getReviewForEditing.mockResolvedValue({ ...review, interimResult: 'STANDARD' })
-    await request(app()).get(`${base}/review-123/reason`).expect(409)
+    await request(app()).get(`${base}/review-123/reason`).expect(302).expect('Location', `${base}/review-123/evidence`)
     expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
   })
 
-  it('discards a staged reason when returning to the review without saving', async () => {
+  it('redirects attempts to start a second review to the existing review evidence', async () => {
     const agent = request.agent(app())
+    await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW' }).expect(302)
+    csraService.getCurrentRating.mockResolvedValue({
+      finalRating: 'HIGH_SPECIFIC',
+      inProgress: { type: 'CSRA_REVIEW', reviewId: 'review-123' },
+    })
+    await agent.get(`${base}/reason`).expect(302).expect('Location', `${base}/review-123/evidence`)
     await agent
-      .post(`${base}/review-123/reason`)
+      .post(`${base}/reason`)
       .type('form')
-      .send({ reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW' })
-      .expect(302)
-    await agent.get(`${base}/review-123`).expect(200)
-    await agent
-      .post(`${base}/review-123/evidence`)
-      .type('form')
-      .send({ evidenceSources: 'PNC', version: '3' })
-      .expect(302)
-    expect(csraService.updateReviewAnswers).toHaveBeenCalledWith(
-      user.username,
-      'A1234BC',
-      'review-123',
-      'LEI',
-      3,
-      review.stages[0].answers,
-    )
-  })
-
-  it('resumes a previously created review without answers without creating a second review', async () => {
-    csraService.getReviewForEditing.mockResolvedValue({ ...review, stages: [] })
-    const agent = request.agent(app())
-    await agent.get(`${base}/review-123`).expect(302).expect('Location', `${base}/review-123/reason`)
-    await agent
-      .post(`${base}/review-123/reason`)
-      .type('form')
-      .send({ reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW' })
+      .send({ reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION' })
       .expect(302)
       .expect('Location', `${base}/review-123/evidence`)
     await agent
+      .post(`${base}/evidence`)
+      .type('form')
+      .send({ evidenceSources: 'PNC' })
+      .expect(302)
+      .expect('Location', `${base}/review-123/evidence`)
+    expect(csraService.startCsraReview).not.toHaveBeenCalled()
+    expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
+  })
+
+  it('renders blank evidence for an in-progress review without saved answers', async () => {
+    csraService.getReviewForEditing.mockResolvedValue({ ...review, stages: [] })
+    const agent = request.agent(app())
+    await agent.get(`${base}/review-123`).expect(302).expect('Location', `${base}/review-123/evidence`)
+    const page = await agent.get(`${base}/review-123/evidence`).expect(200)
+    expect(page.text).toContain('Which evidence sources contain supporting information?')
+    expect(page.text).not.toContain(`${base}/review-123/reason`)
+    expect(page.text).toMatch(/name="version" value="1"/)
+    expect(page.text).not.toMatch(/name="evidenceSources"[^>]*checked/)
+    expect(csraService.startCsraReview).not.toHaveBeenCalled()
+    expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
+  })
+
+  it('uses the final stage version when its answers are missing', async () => {
+    csraService.getReviewForEditing.mockResolvedValue({
+      ...review,
+      stages: [{ stage: 'FINAL', version: 3, answers: null }],
+    })
+    const agent = request.agent(app())
+    const page = await agent.get(`${base}/review-123/evidence`).expect(200)
+    expect(page.text).toMatch(/name="version" value="3"/)
+    await agent
       .post(`${base}/review-123/evidence`)
       .type('form')
-      .send({ evidenceSources: 'PNC', version: '1' })
-      .expect(302)
-      .expect('Location', `${base}/review-123`)
-    expect(csraService.startCsraReview).not.toHaveBeenCalled()
-    expect(csraService.updateReviewAnswers).toHaveBeenCalledWith(user.username, 'A1234BC', 'review-123', 'LEI', 1, {
-      reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW',
-      evidenceSources: [{ source: 'PNC' }],
+      .send({ evidenceSources: 'PNC', version: '2' })
+      .expect(409)
+    expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
+  })
+
+  it('uses interim answers when the final stage has no answers', async () => {
+    csraService.getReviewForEditing.mockResolvedValue({
+      ...review,
+      stages: [
+        { stage: 'FINAL', version: 3, answers: null },
+        { stage: 'INTERIM', version: 2, answers: review.stages[0].answers },
+      ],
+    })
+    const page = await request(app()).get(`${base}/review-123/evidence`).expect(200)
+    expect(page.text).toMatch(/value="PNC"[^>]*checked/)
+    expect(page.text).toMatch(/name="version" value="3"/)
+  })
+
+  it('does not link back to the reason from evidence for an in-progress short-term review', async () => {
+    csraService.getReviewForEditing.mockResolvedValue({
+      ...review,
+      stages: [
+        {
+          ...review.stages[0],
+          answers: { ...review.stages[0].answers, reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW' },
+        },
+      ],
+    })
+    const page = await request(app()).get(`${base}/review-123/evidence`).expect(200)
+    expect(page.text).not.toContain(`${base}/review-123/reason`)
+    expect(page.text).toContain('href="/prisoner/A1234BC"')
+  })
+
+  it('uses the saved reason when opening a pending step in an in-progress review', async () => {
+    const page = await request(app()).get(`${base}/review-123/multidisciplinary-team-review`).expect(200)
+    expect(page.text).toContain('The questions for this review are not yet available')
+    expect(page.text).not.toContain(`${base}/review-123/reason`)
+  })
+
+  describe('short-term review rating selection', () => {
+    beforeEach(() => {
+      csraService.getReviewForEditing.mockResolvedValue({
+        ...review,
+        stages: [
+          {
+            ...review.stages[0],
+            answers: { reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW', evidenceSources: [{ source: 'PNC' }] },
+          },
+        ],
+      })
+    })
+
+    it('goes directly from newly saved evidence to rating selection', async () => {
+      const agent = request.agent(app())
+      await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW' }).expect(302)
+      await agent
+        .post(`${base}/evidence?referrer=reviews-in-progress`)
+        .type('form')
+        .send({ evidenceSources: 'PNC' })
+        .expect(302)
+        .expect('Location', `${base}/review-123/select-rating?referrer=reviews-in-progress`)
+    })
+
+    it('continues from existing evidence and restores the saved sources on return', async () => {
+      const agent = request.agent(app())
+      await agent
+        .post(`${base}/review-123/evidence`)
+        .type('form')
+        .send({ evidenceSources: 'PNC', version: '3' })
+        .expect(302)
+        .expect('Location', `${base}/review-123/select-rating`)
+      const page = await agent.get(`${base}/review-123/select-rating`).expect(200)
+      expect(page.text).toContain(`href="${base}/review-123/evidence"`)
+      const evidence = await agent.get(`${base}/review-123/evidence`).expect(200)
+      expect(evidence.text).toMatch(/value="PNC"[^>]*checked/)
+    })
+
+    it('shows the required rating page content and navigation', async () => {
+      const page = await request(app()).get(`${base}/review-123/select-rating?referrer=reviews-in-progress`).expect(200)
+      expect(page.text).toMatch(/<h1[^>]*>\s*Select a CSRA rating\s*<\/h1>/)
+      expect(page.text).toContain('Their current CSRA rating is <strong>High risk – specific</strong>.')
+      expect(page.text).toContain('Cannot share with anyone.')
+      expect(page.text).toContain('Can share with specific people.')
+      expect(page.text).toContain('Standard risk')
+      expect(page.text).toContain(
+        "The prisoner's risk rating should only be reduced from high to standard with clear evidence and multidisciplinary team agreement.",
+      )
+      expect(page.text).toContain(`href="${base}/review-123/evidence?referrer=reviews-in-progress"`)
+      expect(page.text).toContain('href="/prisoner/A1234BC?referrer=reviews-in-progress"')
+      expect(page.text).not.toMatch(/name="selectedRating"[^>]*checked/)
+      expect(page.text).toMatch(/>\s*Continue\s*<\/button>/)
+    })
+
+    it.each([
+      ['PROVISIONAL', 'High risk – general (provisional)'],
+      ['INTERIM', 'High risk – general (interim)'],
+    ])('includes an inherited %s rating in the bold inset', async (ratingStage, label) => {
+      csraService.getCurrentRating.mockResolvedValue({
+        finalRating: null,
+        provisionalRating: 'HIGH_GENERAL',
+        ratingStage,
+        inheritedAfterTransfer: true,
+      })
+      const page = await request(app()).get(`${base}/review-123/select-rating`).expect(200)
+      expect(page.text).toContain(`Their current CSRA rating is <strong>${label}</strong>.`)
+    })
+
+    it.each([undefined, 'INVALID', ['STANDARD', 'HIGH_GENERAL']])(
+      'rejects invalid selection %s',
+      async selectedRating => {
+        const response = await request(app())
+          .post(`${base}/review-123/select-rating`)
+          .type('form')
+          .send(selectedRating === undefined ? {} : { selectedRating })
+          .expect(200)
+        expect(response.text).toContain('Error:</span> Select a CSRA rating')
+        expect(response.text).toContain('href="#selectedRating"')
+        expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each(['HIGH_GENERAL', 'HIGH_SPECIFIC', 'STANDARD'])(
+      'remembers %s without changing the current rating',
+      async selectedRating => {
+        const agent = request.agent(app())
+        await agent
+          .post(`${base}/review-123/select-rating?referrer=reviews-in-progress`)
+          .type('form')
+          .send({ selectedRating })
+          .expect(302)
+          .expect('Location', `${base}/review-123/confirm-rating/${selectedRating}?referrer=reviews-in-progress`)
+        const pending = await agent.get(`${base}/review-123/confirm-rating/${selectedRating}`).expect(200)
+        expect(pending.text).toContain('Rating confirmation for reviews is not yet available.')
+        const page = await agent.get(`${base}/review-123/select-rating`).expect(200)
+        expect(page.text).toMatch(new RegExp(`value="${selectedRating}"[^>]*checked`))
+        expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
+        expect(csraService.startCsraReview).not.toHaveBeenCalled()
+      },
+    )
+
+    it('requires saved evidence before selecting a rating', async () => {
+      csraService.getReviewForEditing.mockResolvedValue({ ...review, stages: [] })
+      await request(app())
+        .get(`${base}/review-123/select-rating`)
+        .expect(302)
+        .expect('Location', `${base}/review-123/evidence`)
+    })
+
+    it('does not open a completed review or a different prisoner’s review', async () => {
+      csraService.getReviewForEditing.mockResolvedValue({ ...review, finalResult: 'STANDARD' })
+      await request(app()).get(`${base}/review-123/select-rating`).expect(409)
+      csraService.getReviewForEditing.mockResolvedValue({ ...review, prisonerNumber: 'B1234CD' })
+      await request(app()).get(`${base}/review-123/select-rating`).expect(404)
     })
   })
 

@@ -3,7 +3,7 @@ import { BadRequest, Conflict, NotFound } from 'http-errors'
 import { CsraReview, CsraReviewAnswers, CsraReviewReason } from '../data/csraApiTypes'
 import { availableReviewReasons, reasonQuestion, reviewSteps } from '../lib/transactionFlow/reviewConfig'
 import { eraseRemovedSteps, validateStep } from '../lib/transactionFlow/stepSubmission'
-import { findNextAvailableStep, findNextUnansweredStep, findPreviousStep } from '../lib/transactionFlow/stepNavigation'
+import { findNextAvailableStep, findPreviousStep } from '../lib/transactionFlow/stepNavigation'
 import type { Services } from '../services'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 
@@ -12,10 +12,13 @@ type Dependencies = Pick<Services, 'csraService'>
 const isReason = (value: unknown): value is CsraReviewReason =>
   typeof value === 'string' && reasonQuestion.items.some(item => item.value === value)
 
-function currentAnswers(review: CsraReview) {
+export function currentAnswers(review: CsraReview) {
   const final = review.stages.find(stage => stage.stage === 'FINAL')
   const interim = review.stages.find(stage => stage.stage === 'INTERIM')
-  return { answers: final?.answers ?? interim?.answers, version: final?.version ?? 1 }
+  return {
+    answers: final?.answers ?? interim?.answers ?? { reviewReason: null, evidenceSources: [] },
+    version: final?.version ?? 1,
+  }
 }
 
 function reviewUrl(prisonerNumber: string, reviewId?: string) {
@@ -39,6 +42,7 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
     const { step, persistence } = reviewSteps[index]
     const steps = reviewSteps.map(item => item.step)
     const reasonStep = configuredStep('stage-reason')
+    const evidenceStep = configuredStep('create')
     const { prisonerNumber } = res.locals.prisoner
     const { username } = res.locals.user
     const base = reviewUrl(prisonerNumber, reviewId)
@@ -53,25 +57,30 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
       review = await csraService.getReviewForEditing(username, prisonerNumber, reviewId)
       if (!review || review.prisonerNumber !== prisonerNumber) throw NotFound('Review not found')
       if (review.finalResult || review.status !== 'IN_PROGRESS') throw Conflict('Review cannot be edited')
+      if (persistence === 'stage-reason') {
+        res.redirect(appendReferrers(`${base}/${evidenceStep.path}`, refs))
+        return
+      }
       ;({ answers: savedAnswers, version } = currentAnswers(review))
     }
 
     let allowedReasons: CsraReviewReason[]
-    if (persistence === 'stage-reason' || persistence === 'pending' || (persistence === 'create' && !savedAnswers)) {
+    if (!review && (persistence === 'stage-reason' || persistence === 'pending' || persistence === 'create')) {
       const rating = await csraService.getCurrentRating(username, prisonerNumber)
+      if (rating.inProgress?.type === 'CSRA_REVIEW') {
+        delete req.session.reviewReasons?.[sessionKey]
+        res.redirect(
+          appendReferrers(`${reviewUrl(prisonerNumber, rating.inProgress.reviewId)}/${evidenceStep.path}`, refs),
+        )
+        return
+      }
       allowedReasons = availableReviewReasons(rating)
       if (!allowedReasons.length) throw Conflict('A current rating is required to start a review')
     }
 
-    if (persistence === 'stage-reason' && savedAnswers && review.interimResult) {
-      throw Conflict('Review reason cannot be changed after an interim rating')
-    }
-    if (persistence === 'update' && !savedAnswers) {
-      res.redirect(appendReferrers(`${base}/${reasonStep.path}`, refs))
-      return
-    }
     if (
-      (persistence === 'pending' || (persistence === 'create' && !savedAnswers)) &&
+      !review &&
+      (persistence === 'pending' || persistence === 'create') &&
       (!isReason(stagedReason) || !allowedReasons.includes(stagedReason))
     ) {
       res.redirect(appendReferrers(`${base}/${reasonStep.path}`, refs))
@@ -79,7 +88,7 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
     }
 
     let answers = savedAnswers
-    if ((persistence === 'create' || persistence === 'pending') && isReason(stagedReason) && !review?.interimResult) {
+    if (!review && (persistence === 'create' || persistence === 'pending') && isReason(stagedReason)) {
       answers = { ...(answers ?? { evidenceSources: [] }), reviewReason: stagedReason }
     }
     if (persistence !== 'stage-reason' && step.removeIf(answers)) throw NotFound('Review question not found')
@@ -108,13 +117,7 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
           if (!isReason(req.body.reviewReason)) throw BadRequest('Invalid review reason')
           req.session.reviewReasons = { ...req.session.reviewReasons, [sessionKey]: req.body.reviewReason }
           const nextAnswers = { ...(savedAnswers ?? { evidenceSources: [] }), reviewReason: req.body.reviewReason }
-          const next = review
-            ? findNextAvailableStep(
-                nextAnswers,
-                steps,
-                reviewSteps.findIndex(item => item.persistence === 'create') - 1,
-              )
-            : findNextAvailableStep(nextAnswers, steps, index)
+          const next = findNextAvailableStep(nextAnswers, steps, index)
           res.redirect(appendReferrers(next ? `${base}/${reviewSteps[next.stepId].path}` : base, refs))
           return
         }
@@ -137,8 +140,15 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
         if (persistence === 'create') delete req.session.reviewReasons?.[sessionKey]
         const next = findNextAvailableStep(updated, steps, index)
         const shouldContinue = persistence === 'update' || !savedAnswers
+        if (persistence === 'create' && updated.reviewReason === 'SHORT_TERM_HIGH_RISK_REVIEW') {
+          res.redirect(appendReferrers(`${targetBase}/select-rating`, refs))
+          return
+        }
         res.redirect(
-          appendReferrers(shouldContinue && next ? `${targetBase}/${reviewSteps[next.stepId].path}` : targetBase, refs),
+          appendReferrers(
+            shouldContinue && next ? `${targetBase}/${reviewSteps[next.stepId].path}` : prisonerUrl,
+            refs,
+          ),
         )
         return
       }
@@ -146,10 +156,10 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
 
     const previous = answers && findPreviousStep(answers, steps, index)
     const previousPath = previous && reviewSteps[previous.stepId].path
-    let backLink = review ? base : prisonerUrl
+    let backLink = prisonerUrl
     if (persistence === 'stage-reason') {
       backLink = savedAnswers ? base : prisonerUrl
-    } else if (previousPath && !(review?.interimResult && previousPath === reasonStep.path)) {
+    } else if (previousPath && !(review && previousPath === reasonStep.path)) {
       backLink = `${base}/${previousPath}`
     }
     res.render('pages/reviewQuestion', {
@@ -166,10 +176,7 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
       includeVersion: persistence !== 'stage-reason',
       validationErrors: Object.keys(errors).length ? errors : undefined,
       backLink: appendReferrers(backLink, refs),
-      cancelLink: appendReferrers(
-        review && (persistence !== 'stage-reason' || savedAnswers) ? base : prisonerUrl,
-        refs,
-      ),
+      cancelLink: appendReferrers(prisonerUrl, refs),
       referrers: refs,
     })
   }
@@ -184,45 +191,10 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
     const review = await csraService.getReviewForEditing(res.locals.user.username, prisonerNumber, req.params.reviewId)
     if (!review || review.prisonerNumber !== prisonerNumber) throw NotFound('Review not found')
     if (review.finalResult || review.status !== 'IN_PROGRESS') throw Conflict('Review cannot be edited')
-    const { answers } = currentAnswers(review)
     const base = reviewUrl(prisonerNumber, req.params.reviewId)
     const refs = referrerStack(req.query.referrer)
-    const reasonStep = configuredStep('stage-reason')
     const evidenceStep = configuredStep('create')
-    if (!answers) {
-      res.redirect(appendReferrers(`${base}/${reasonStep.path}`, refs))
-      return
-    }
-    delete req.session.reviewReasons?.[reasonSessionKey(prisonerNumber, req.params.reviewId)]
-    const questions = reviewSteps.filter(item => item.persistence === 'update')
-    const firstUnanswered = findNextUnansweredStep(
-      answers,
-      questions.map(item => item.step),
-    )
-    res.render('pages/reviewQuestion', {
-      title: 'Review in progress',
-      kind: 'overview',
-      questions: questions.flatMap(({ step, path }) =>
-        step.removeIf(answers)
-          ? []
-          : [
-              {
-                text: step.title ?? step.questions.map(item => item.question).join(', '),
-                href: appendReferrers(`${base}/${path}`, refs),
-              },
-            ],
-      ),
-      hasQuestions: questions.length > 0,
-      evidenceLink: appendReferrers(`${base}/${evidenceStep.path}`, refs),
-      reasonText: reasonQuestion.items.find(item => item.value === answers.reviewReason)?.text,
-      reasonLink: review.interimResult ? undefined : appendReferrers(`${base}/${reasonStep.path}`, refs),
-      continueLink: firstUnanswered
-        ? appendReferrers(`${base}/${questions[firstUnanswered.stepId].path}`, refs)
-        : undefined,
-      backLink: appendReferrers(`/prisoner/${prisonerNumber}`, refs),
-      cancelLink: appendReferrers(`/prisoner/${prisonerNumber}`, refs),
-      referrers: refs,
-    })
+    res.redirect(appendReferrers(`${base}/${evidenceStep.path}`, refs))
   }
 
   return { question, overview }

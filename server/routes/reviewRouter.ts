@@ -3,6 +3,7 @@ import type { Services } from '../services'
 import permissionGuard from '../middleware/permissionGuard'
 import reviewQuestionController from '../controllers/reviewQuestionController'
 import { reviewSteps } from '../lib/transactionFlow/reviewConfig'
+import reviewSelectRatingController from '../controllers/reviewSelectRatingController'
 
 export default function reviewRouter(
   services: Pick<
@@ -20,6 +21,10 @@ export default function reviewRouter(
   })
 
   const review = reviewQuestionController(services)
+  const selectRating = reviewSelectRatingController(services)
+  router.get('/:reviewId/select-rating', selectRating)
+  router.post('/:reviewId/select-rating', selectRating)
+  router.get('/:reviewId/confirm-rating/:rating', selectRating)
   reviewSteps.forEach(({ path, persistence }) => {
     const handler = review.question(path)
     if (persistence !== 'update') {

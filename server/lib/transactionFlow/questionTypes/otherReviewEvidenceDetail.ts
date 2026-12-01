@@ -3,7 +3,7 @@ import Question from './base'
 
 export default class OtherReviewEvidenceDetail extends Question<CsraReviewAnswers> {
   constructor() {
-    super('Enter the other evidence source', 'otherEvidenceDetail', 'govukInput')
+    super('Name of evidence source', 'otherEvidenceDetail', 'govukInput')
   }
 
   componentAttributes(errors: Record<string, { text: string }>, values: FormValues) {
@@ -17,7 +17,7 @@ export default class OtherReviewEvidenceDetail extends Question<CsraReviewAnswer
   }
 
   validations(): ValidationFunction[] {
-    return [value => (typeof value === 'string' && value.trim() ? null : 'Enter the other evidence source')]
+    return [value => (typeof value === 'string' && value.trim() ? null : 'Enter the name of the evidence source')]
   }
 
   getFormValues(answers: CsraReviewAnswers): FormValues {
