@@ -3,16 +3,21 @@ import { CsraDetailedRating } from '../../data/csraApiTypes'
 import ReviewEvidenceCheckbox from './questionTypes/reviewEvidenceCheckbox'
 
 describe('review flow config', () => {
+  it('lists evidence sources alphabetically with Other last', () => {
+    const labels = evidenceSources.slice(0, -1).map(source => source.text)
+    expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, 'en')))
+    expect(evidenceSources.at(-1)).toEqual({ value: 'OTHER', text: 'Other' })
+  })
+
   it('defines the ordered steps and their save behaviour', () => {
     expect(reviewSteps.map(({ path, persistence }) => ({ path, persistence }))).toEqual([
       { path: 'reason', persistence: 'stage-reason' },
       { path: 'scheduled-review', persistence: 'pending' },
-      { path: 'short-term-review', persistence: 'pending' },
       { path: 'multidisciplinary-team-review', persistence: 'pending' },
       { path: 'evidence', persistence: 'create' },
     ])
     expect(reviewSteps[0].step.questions).toEqual([reasonQuestion])
-    expect(reviewSteps[4].step.questions[0]).toBeInstanceOf(ReviewEvidenceCheckbox)
+    expect(reviewSteps[3].step.questions[0]).toBeInstanceOf(ReviewEvidenceCheckbox)
     expect(evidenceSources.find(source => source.value === 'DPS')?.text).toBe('DPS')
   })
 

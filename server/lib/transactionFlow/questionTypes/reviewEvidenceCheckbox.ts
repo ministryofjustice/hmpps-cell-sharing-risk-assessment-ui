@@ -10,7 +10,7 @@ export default class ReviewEvidenceCheckbox extends CheckboxQuestion<CsraReviewA
   constructor(private readonly sources: { value: CsraReviewEvidenceSource; text: string }[]) {
     const otherDetail = new OtherReviewEvidenceDetail()
     super(
-      'Which evidence sources have you checked?',
+      'Which evidence sources contain supporting information?',
       'evidenceSources',
       sources.map(source => ({
         ...source,
@@ -30,6 +30,7 @@ export default class ReviewEvidenceCheckbox extends CheckboxQuestion<CsraReviewA
     const selected = values[this.id]
     return {
       ...attributes,
+      hint: { text: 'Select all that apply.' },
       items: attributes.items.map(item => ({
         ...item,
         checked: Array.isArray(selected) ? selected.includes(item.value) : selected === item.value,
@@ -39,7 +40,7 @@ export default class ReviewEvidenceCheckbox extends CheckboxQuestion<CsraReviewA
 
   validations(): ValidationFunction[] {
     return [
-      required('Select at least one evidence source you have checked'),
+      required('Select at least one evidence source'),
       value => {
         const selected = typeof value === 'string' ? [value] : value
         if (

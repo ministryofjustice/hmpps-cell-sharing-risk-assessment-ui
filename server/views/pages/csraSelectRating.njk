@@ -114,10 +114,15 @@
               }) }}
             {% endif %}
           {% else %}
-            {{ govukInsetText({
-              html: "This prisoner does not have a current CSRA rating." if not csra or not currentRating else "Their current CSRA rating is " + currentRating | csraRatingLabel(csra.ratingStage) + ".",
-              classes: 'govuk-!-margin-top-0'
-            }) }}
+            {% if isReview and currentRating %}
+              {% set currentRatingHtml %}Their current CSRA rating is <strong>{{ currentRating | csraRatingLabel(csra.ratingStage) }}</strong>.{% endset %}
+              {{ govukInsetText({ html: currentRatingHtml, classes: 'govuk-!-margin-top-0' }) }}
+            {% else %}
+              {{ govukInsetText({
+                html: "This prisoner does not have a current CSRA rating." if not csra or not currentRating else "Their current CSRA rating is " + currentRating | csraRatingLabel(csra.ratingStage) + ".",
+                classes: 'govuk-!-margin-top-0'
+              }) }}
+            {% endif %}
 
             {{ govukRadios({
               idPrefix: 'selectedRating',
@@ -154,6 +159,9 @@
               errorMessage: validationErrors.selectedRating if validationErrors
             }) }}
 
+            {% if isReview %}
+              <p>The prisoner's risk rating should only be reduced from high to standard with clear evidence and multidisciplinary team agreement.</p>
+            {% endif %}
             {{ govukButton({
               text: 'Continue'
             }) }}

@@ -1,0 +1,17 @@
+{% extends "../partials/layout.njk" %}
+
+{% set pageTitle = applicationName + " - " + title %}
+
+{% block outerHeading %}
+  {% include "../partials/compactPrisonerBanner.njk" %}
+  {{ super() }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <p class="govuk-body">Rating confirmation for reviews is not yet available. The review remains in progress and the current CSRA rating has not changed.</p>
+      <p class="govuk-body"><a class="govuk-link" href="{{ cancelLink }}">Cancel</a></p>
+    </div>
+  </div>
+{% endblock %}

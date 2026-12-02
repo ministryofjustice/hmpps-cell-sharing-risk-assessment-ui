@@ -178,7 +178,7 @@
                 Start a review when the prisoner’s risk requires reassessment.
               {% endif %}
             </p>
-            <a class="govuk-button govuk-!-margin-bottom-0" href="{{ appendReferrers('/prisoner/' + prisoner.prisonerNumber + '/review/' + csra.inProgress.reviewId, referrers) }}" data-qa="start-assessment">
+            <a class="govuk-button govuk-!-margin-bottom-0" href="{{ appendReferrers('/prisoner/' + prisoner.prisonerNumber + '/review/' + csra.inProgress.reviewId + '/evidence', referrers) }}" data-qa="start-assessment">
               Continue review
             </a>
           {% else %}

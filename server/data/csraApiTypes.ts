@@ -419,7 +419,7 @@ export type CsraReviewReason =
   | 'RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING'
 
 export interface CsraReviewAnswers extends BaseAnswersObject {
-  reviewReason: CsraReviewReason
+  reviewReason: CsraReviewReason | null
   evidenceSources: CsraReviewEvidenceSelection[]
   offenceMurderManslaughter?: boolean | null
   offenceMurderManslaughterDetail?: string | null

@@ -87,40 +87,38 @@ const savedRequests = async () => {
 const stubReviewSaves = async (initial: CsraAssessment, savedStages: CsraAssessmentStageAnswers[]) => {
   const scenarioName = `Review provisional assessment ${randomUUID()}`
   const snapshots = [initial, ...savedStages.map(stage => ({ ...initial, stages: [initial.stages[0], stage] }))]
-  await Promise.all(
-    snapshots.map((snapshot, index) =>
-      stubFor({
-        priority: 1,
-        scenarioName,
-        requiredScenarioState: index === 0 ? 'Started' : `Saved ${index}`,
-        request: { method: 'GET', url: ASSESSMENT_API_URL },
-        response: {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-          jsonBody: snapshot,
-        },
-      }),
-    ),
-  )
-  await Promise.all(
-    savedStages.map((stage, index) =>
-      stubFor({
-        scenarioName,
-        requiredScenarioState: index === 0 ? 'Started' : `Saved ${index}`,
-        newScenarioState: `Saved ${index + 1}`,
-        request: {
-          method: 'PUT',
-          url: ANSWERS_API_URL,
-          bodyPatterns: [{ equalToJson: stage }],
-        },
-        response: {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-          jsonBody: snapshots[index + 1],
-        },
-      }),
-    ),
-  )
+  /* eslint-disable no-await-in-loop -- WireMock can lose supported scenario states when mappings are registered concurrently. */
+  for (const [index, snapshot] of snapshots.entries()) {
+    await stubFor({
+      priority: 1,
+      scenarioName,
+      requiredScenarioState: index === 0 ? 'Started' : `Saved ${index}`,
+      request: { method: 'GET', url: ASSESSMENT_API_URL },
+      response: {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+        jsonBody: snapshot,
+      },
+    })
+  }
+  for (const [index, stage] of savedStages.entries()) {
+    await stubFor({
+      scenarioName,
+      requiredScenarioState: index === 0 ? 'Started' : `Saved ${index}`,
+      newScenarioState: `Saved ${index + 1}`,
+      request: {
+        method: 'PUT',
+        url: ANSWERS_API_URL,
+        bodyPatterns: [{ equalToJson: stage }],
+      },
+      response: {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+        jsonBody: snapshots[index + 1],
+      },
+    })
+  }
+  /* eslint-enable no-await-in-loop */
 }
 
 const stubPrisoner = async () => {

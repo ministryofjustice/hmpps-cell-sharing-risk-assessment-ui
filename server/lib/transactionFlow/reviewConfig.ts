@@ -68,8 +68,8 @@ export const evidenceSources: { value: CsraReviewEvidenceSource; text: string }[
   { value: 'DPS', text: 'DPS' },
   { value: 'HEALTHCARE_ASSESSMENT', text: 'Healthcare assessment' },
   { value: 'INCENTIVES_REVIEW', text: 'Incentives review' },
-  { value: 'MAPPA_REVIEW', text: 'MAPPA review' },
   { value: 'INTELLIGENCE_MANAGEMENT_SERVICE', text: 'Intelligence management service' },
+  { value: 'MAPPA_REVIEW', text: 'MAPPA review' },
   { value: 'OASYS', text: 'OASys' },
   { value: 'PLACEMENT_REVIEW_FORM', text: 'Placement review form' },
   { value: 'PNC', text: 'PNC' },
@@ -102,14 +102,6 @@ export const reviewSteps: ReviewStep[] = [
     step: new Step<CsraReviewAnswers>({ questions: [], title: 'Scheduled long term high risk review' }).dependsOn(
       'reviewReason',
       'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW',
-    ),
-  },
-  {
-    path: 'short-term-review',
-    persistence: 'pending',
-    step: new Step<CsraReviewAnswers>({ questions: [], title: 'Short term high risk review' }).dependsOn(
-      'reviewReason',
-      'SHORT_TERM_HIGH_RISK_REVIEW',
     ),
   },
   {

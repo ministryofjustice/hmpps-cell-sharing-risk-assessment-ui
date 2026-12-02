@@ -10,6 +10,7 @@ export declare module 'express-session' {
     returnTo: string
     systemToken: string
     reviewReasons?: Record<string, CsraReviewReason>
+    reviewSelectedRatings?: Record<string, 'HIGH_GENERAL' | 'HIGH_SPECIFIC' | 'STANDARD'>
   }
 }
 

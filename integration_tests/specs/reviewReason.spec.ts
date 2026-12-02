@@ -4,7 +4,7 @@ import csraApi from '../mockApis/csraApi'
 import prisonerSearchApi from '../mockApis/prisonerSearchApi'
 import prisonApi from '../mockApis/prisonApi'
 import manageUsersApi from '../mockApis/manageUsersApi'
-import { getMatchingRequests } from '../mockApis/wiremock'
+import { getMatchingRequests, stubFor } from '../mockApis/wiremock'
 import { login, resetStubs } from '../testUtils'
 
 const prisoner = {
@@ -31,7 +31,7 @@ const reasons = [
     value: 'SHORT_TERM_HIGH_RISK_REVIEW',
     text: 'Short term high risk review',
     hint: 'The person was given a high risk rating due to temporary circumstances, for example due to drug or alcohol withdrawal.',
-    destination: 'short-term-review',
+    destination: 'evidence',
   },
   {
     value: 'NEW_OR_ADDITIONAL_INFORMATION',
@@ -158,10 +158,16 @@ test.describe('Review reason', () => {
       await page.getByRole('radio', { name: reason.text, exact: true }).check()
       await page.getByRole('button', { name: 'Continue', exact: true }).click()
       await expect(page).toHaveURL(`${reviewUrl}/${reason.destination}`)
-      await expect(
-        page.getByText('The questions for this review are not yet available.', { exact: false }),
-      ).toBeVisible()
-      await expect(page.getByText('No review has been started.', { exact: false })).toBeVisible()
+      if (reason.destination === 'evidence') {
+        await expect(
+          page.getByRole('heading', { name: 'Which evidence sources contain supporting information?' }),
+        ).toBeVisible()
+      } else {
+        await expect(
+          page.getByText('The questions for this review are not yet available.', { exact: false }),
+        ).toBeVisible()
+        await expect(page.getByText('No review has been started.', { exact: false })).toBeVisible()
+      }
       await assertNoReviewSaved()
       await page.getByRole('link', { name: 'Cancel', exact: true }).click()
       await expect(page).toHaveURL(overviewUrl)
@@ -183,4 +189,114 @@ test.describe('Review reason', () => {
       await assertNoReviewSaved()
     })
   }
+
+  test('short-term review evidence and rating selection satisfy the UAT journey', async ({ page }) => {
+    await setup(page, { finalRating: 'HIGH_GENERAL' })
+    await page.getByRole('link', { name: 'Start review', exact: true }).click()
+    await page.getByRole('radio', { name: 'Short term high risk review', exact: true }).check()
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
+    await expect(page).toHaveURL(`${reviewUrl}/evidence`)
+    await expect(page.getByText('Select all that apply.', { exact: true })).toBeVisible()
+
+    const labels = await page.locator('.govuk-checkboxes__label').allTextContents()
+    const names = labels.map(label => label.trim())
+    expect(names[names.length - 1]).toBe('Other')
+    expect(names.slice(0, -1)).toEqual([...names.slice(0, -1)].sort((a, b) => a.localeCompare(b, 'en')))
+
+    await page.getByRole('link', { name: 'Back', exact: true }).click()
+    await expect(page.getByRole('radio', { name: 'Short term high risk review', exact: true })).toBeChecked()
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
+    await page.getByRole('button', { name: 'Save and continue', exact: true }).click()
+    await expect(page.locator('#evidenceSources-error')).toContainText('Select at least one evidence source')
+    await assertNoReviewSaved()
+
+    const other = page.getByRole('checkbox', { name: 'Other', exact: true })
+    const detail = page.getByRole('textbox', { name: 'Name of evidence source', exact: true })
+    await expect(detail).toBeHidden()
+    await other.check()
+    await expect(detail).toBeVisible()
+    await page.getByRole('checkbox', { name: 'PNC', exact: true }).check()
+    await page.getByRole('button', { name: 'Save and continue', exact: true }).click()
+    await expect(page.locator('#otherEvidenceDetail-error')).toContainText('Enter the name of the evidence source')
+    await expect(other).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'PNC', exact: true })).toBeChecked()
+    await assertNoReviewSaved()
+    await detail.fill('Do not save this source')
+    await other.uncheck()
+    await expect(detail).toBeHidden()
+
+    const savedReview = {
+      reviewId: 'review-123',
+      prisonerNumber: prisoner.prisonerNumber,
+      prisonId: prisoner.prisonId,
+      status: 'IN_PROGRESS',
+      interimResult: null,
+      finalResult: null,
+      stages: [
+        {
+          stage: 'FINAL',
+          version: 1,
+          answers: { reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW', evidenceSources: [{ source: 'PNC' }] },
+        },
+      ],
+    }
+    await Promise.all([
+      stubFor({
+        request: { method: 'POST', url: reviewApiUrl },
+        response: {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+          jsonBody: { reviewId: 'review-123' },
+        },
+      }),
+      stubFor({
+        request: { method: 'GET', url: `${reviewApiUrl}/review-123` },
+        response: { status: 200, headers: { 'Content-Type': 'application/json' }, jsonBody: savedReview },
+      }),
+    ])
+    await page.getByRole('button', { name: 'Save and continue', exact: true }).click()
+    await expect(page).toHaveURL(`${reviewUrl}/review-123/select-rating`)
+    const creation = await getMatchingRequests({ method: 'POST', url: reviewApiUrl })
+    expect(creation.body.requests).toHaveLength(1)
+    expect(JSON.parse(creation.body.requests[0].body)).toEqual({
+      prisonId: prisoner.prisonId,
+      answers: { reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW', evidenceSources: [{ source: 'PNC' }] },
+    })
+    await csraApi.stubGetCurrentRating(prisoner.prisonerNumber, {
+      finalRating: 'HIGH_GENERAL',
+      inProgress: { reviewId: 'review-123', type: 'CSRA_REVIEW' },
+    })
+    await expect(page.locator('.govuk-inset-text strong')).toHaveText('High risk – general')
+    await expect(page.getByRole('radio')).toHaveCount(3)
+    await expect(page.getByText('Cannot share with anyone.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Can share with specific people.', { exact: true })).toBeVisible()
+    await expect(
+      page.getByText(
+        "The prisoner's risk rating should only be reduced from high to standard with clear evidence and multidisciplinary team agreement.",
+        { exact: true },
+      ),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
+    await expect(page.locator('#selectedRating-error')).toContainText('Select a CSRA rating')
+    await page.getByRole('link', { name: 'Back', exact: true }).click()
+    await expect(page).toHaveURL(`${reviewUrl}/review-123/evidence`)
+    await expect(page.getByRole('checkbox', { name: 'PNC', exact: true })).toBeChecked()
+    await expect(other).not.toBeChecked()
+    await page.goto(`${reviewUrl}/review-123/select-rating`)
+    await page.getByRole('radio', { name: 'Standard risk', exact: true }).check()
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
+    await expect(page).toHaveURL(`${reviewUrl}/review-123/confirm-rating/STANDARD`)
+    await expect(
+      page.getByText('Rating confirmation for reviews is not yet available.', { exact: false }),
+    ).toBeVisible()
+    await page.getByRole('link', { name: 'Back', exact: true }).click()
+    await expect(page.getByRole('radio', { name: 'Standard risk', exact: true })).toBeChecked()
+    await expect(page.locator('.govuk-inset-text strong')).toHaveText('High risk – general')
+    await page.getByRole('link', { name: 'Cancel', exact: true }).click()
+    await expect(page).toHaveURL(overviewUrl)
+    await expect(page.getByRole('heading', { name: 'Review in progress', exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'Continue review', exact: true }).click()
+    await expect(page).toHaveURL(`${reviewUrl}/review-123/evidence`)
+    await expect(page.getByRole('checkbox', { name: 'PNC', exact: true })).toBeChecked()
+  })
 })

@@ -314,7 +314,10 @@ test.describe('Prisoner CSRA', () => {
     })
 
     await expect(prisonerCsraPage.reviewSection).toContainText('Review in progress')
-    await expect(prisonerCsraPage.reviewSection.getByRole('link', { name: 'Continue review' })).toBeVisible()
+    await expect(prisonerCsraPage.reviewSection.getByRole('link', { name: 'Continue review' })).toHaveAttribute(
+      'href',
+      '/prisoner/A1234BC/review/review-123/evidence',
+    )
     await expect(prisonerCsraPage.assessmentSection).toBeHidden()
   })
 
@@ -330,7 +333,10 @@ test.describe('Prisoner CSRA', () => {
     })
 
     await expect(prisonerCsraPage.reviewSection).toContainText('An interim rating has been entered')
-    await expect(prisonerCsraPage.reviewSection.getByRole('link', { name: 'Continue review' })).toBeVisible()
+    await expect(prisonerCsraPage.reviewSection.getByRole('link', { name: 'Continue review' })).toHaveAttribute(
+      'href',
+      '/prisoner/A1234BC/review/review-123/evidence',
+    )
     await expect(prisonerCsraPage.reviewDueDateSection).toBeVisible()
   })
 
