@@ -73,10 +73,14 @@
                   {% set _ = errorList.push({ text: (error.summaryPrefix + ": " if error.summaryPrefix else "") + error.text, href: '#' + field }) %}
                 {% endfor %}
               {% endif %}
-              {{ govukErrorSummary({
-                titleText: "There is a problem",
-                errorList: errorList
-              }) }}
+              <div class="govuk-grid-row">
+                <div class="govuk-grid-column-{{ headingColumnWidth or 'full' }}">
+                  {{ govukErrorSummary({
+                    titleText: "There is a problem",
+                    errorList: errorList
+                  }) }}
+                </div>
+              </div>
             {% endif %}
 
             {% if banner.success %}
@@ -102,8 +106,16 @@
               </div>
             {% endif %}
 
+            {% if headingBannerFullWidth %}
+              <div class="govuk-grid-row">
+                <div class="govuk-grid-column-full">
+                  {% block headingBanner %}{% endblock %}
+                </div>
+              </div>
+            {% endif %}
+
             <div class="govuk-grid-row">
-              <div class="govuk-grid-column-full">
+              <div class="govuk-grid-column-{{ headingColumnWidth or 'full' }}">
                 {% block heading %}
                   {% if titleCaption %}
                     <span class="govuk-caption-m" data-qa="title-caption">{{ titleCaption }}</span>

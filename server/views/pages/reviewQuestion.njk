@@ -10,9 +10,14 @@
 {% from "../macros/evidenceSources.njk" import appEvidenceSources %}
 
 {% set pageTitle = applicationName + " - " + title %}
+{% set headingColumnWidth = "two-thirds" %}
+{% set headingBannerFullWidth = true %}
+
+{% block headingBanner %}
+  {% include "../partials/compactPrisonerBanner.njk" %}
+{% endblock %}
 
 {% block heading %}
-  {% include "../partials/compactPrisonerBanner.njk" %}
   {% if not reviewQuestionHeadings %}
     {{ super() }}
   {% endif %}

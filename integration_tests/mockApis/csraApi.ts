@@ -62,6 +62,32 @@ export default {
       },
     }),
 
+  stubStartReview: (prisonerNumber: string, reviewId: string): SuperAgentRequest =>
+    stubFor({
+      request: {
+        method: 'POST',
+        urlPattern: `/csra-api/csra-review/prisoner/${prisonerNumber}/review`,
+      },
+      response: {
+        status: 201,
+        headers: { 'Content-Type': 'application/json;charset=UTF-8' },
+        jsonBody: { reviewId, currentRating: {} },
+      },
+    }),
+
+  stubSubmitInterimReviewRating: (prisonerNumber: string, reviewId: string): SuperAgentRequest =>
+    stubFor({
+      request: {
+        method: 'PUT',
+        urlPattern: `/csra-api/csra-review/prisoner/${prisonerNumber}/review/${reviewId}/interim`,
+      },
+      response: {
+        status: 200,
+        headers: { 'Content-Type': 'application/json;charset=UTF-8' },
+        jsonBody: {},
+      },
+    }),
+
   stubGetDetailedRating: (
     prisonerNumberOrAssessmentId: string,
     detailedRatingOrAssessmentId: Partial<CsraDetailedRating> | string = {},

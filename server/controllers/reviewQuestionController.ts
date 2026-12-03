@@ -50,6 +50,10 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
     const refs = referrerStack(req.query.referrer)
     const sessionKey = reasonSessionKey(prisonerNumber, reviewId)
     const stagedReason = req.session.reviewReasons?.[sessionKey]
+    if (persistence === 'stage-reason' && !reviewId && req.session.reviewInterimAnswers?.[sessionKey]?.reviewId) {
+      res.redirect(appendReferrers(`${base}/confirm-interim-rating`, refs))
+      return
+    }
     let review: CsraReview
     let savedAnswers: CsraReviewAnswers
     let version: number
@@ -115,6 +119,10 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
       if (!Object.keys(errors).length) {
         if (persistence === 'stage-reason') {
           if (!isReason(req.body.reviewReason)) throw BadRequest('Invalid review reason')
+          if (!reviewId && stagedReason !== req.body.reviewReason) {
+            delete req.session.reviewMdtAnswers?.[sessionKey]
+            delete req.session.reviewInterimAnswers?.[sessionKey]
+          }
           req.session.reviewReasons = { ...req.session.reviewReasons, [sessionKey]: req.body.reviewReason }
           const nextAnswers = { ...(savedAnswers ?? { evidenceSources: [] }), reviewReason: req.body.reviewReason }
           const next = findNextAvailableStep(nextAnswers, steps, index)

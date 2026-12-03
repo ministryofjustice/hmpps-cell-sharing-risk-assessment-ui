@@ -53,6 +53,31 @@ describe('CsraApiClient', () => {
     expect(mockAuthenticationClient.getToken).toHaveBeenCalledWith('AUSER_GEN')
   })
 
+  it('starts an interim review without draft answers and submits its interim rating', async () => {
+    const request = {
+      rating: 'HIGH_GENERAL',
+      prisonId: 'LEI',
+      reviewComment: 'Urgent risk concern',
+      reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION',
+      mdtReviewed: false,
+      nextReviewDate: '2099-05-17',
+    } as const
+    const scope = nock(config.apis.csraApi.url)
+      .post('/csra-review/prisoner/A1234BC/review', { prisonId: 'LEI' })
+      .reply(201, { reviewId: 'review-123' })
+      .put('/csra-review/prisoner/A1234BC/review/review-123/interim', request)
+      .reply(200, {})
+
+    await csraApiClient.startCsraReview('AUSER_GEN', { prisonerNumber: 'A1234BC' }, { prisonId: 'LEI' })
+    await csraApiClient.submitInterimReviewRating(
+      'AUSER_GEN',
+      { prisonerNumber: 'A1234BC', reviewId: 'review-123' },
+      request,
+    )
+    expect(scope.isDone()).toBe(true)
+    expect(mockAuthenticationClient.getToken).toHaveBeenCalledWith('AUSER_GEN')
+  })
+
   describe('getCurrentCsraRating', () => {
     it('should GET the current rating using a system token stamped with the username', async () => {
       const currentRating: CsraDetailedRating = {

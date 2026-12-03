@@ -162,6 +162,12 @@ test.describe('Review reason', () => {
         await expect(
           page.getByRole('heading', { name: 'Which evidence sources contain supporting information?' }),
         ).toBeVisible()
+      } else if (reason.destination === 'multidisciplinary-team-review') {
+        await expect(
+          page.getByRole('heading', {
+            name: "Has a multidisciplinary team reviewed the prisoner's cell sharing risk?",
+          }),
+        ).toBeVisible()
       } else {
         await expect(
           page.getByText('The questions for this review are not yet available.', { exact: false }),
@@ -174,6 +180,102 @@ test.describe('Review reason', () => {
       await expect(page.getByRole('link', { name: 'Start review', exact: true })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Continue review', exact: true })).toHaveCount(0)
       await assertNoReviewSaved()
+    })
+  }
+
+  for (const reason of reasons.slice(2)) {
+    test(`confirms an interim rating for ${reason.text} and leaves the review in progress`, async ({ page }) => {
+      await setup(page, { finalRating: 'HIGH_SPECIFIC' })
+      await page.getByRole('link', { name: 'Start review', exact: true }).click()
+      await page.getByRole('radio', { name: reason.text, exact: true }).check()
+      await page.getByRole('button', { name: 'Continue', exact: true }).click()
+      await page.getByRole('radio', { name: 'No', exact: true }).check()
+      await page.getByRole('button', { name: 'Continue', exact: true }).click()
+      await expect(
+        page.getByRole('heading', {
+          name: 'Set an interim high general rating if the prisoner poses an immediate risk',
+        }),
+      ).toBeVisible()
+      await page.getByRole('button', { name: 'Continue with interim rating', exact: true }).click()
+      await expect(page).toHaveURL(`${reviewUrl}/confirm-interim-rating`)
+      await assertNoReviewSaved()
+
+      await page.getByRole('button', { name: 'Confirm interim rating', exact: true }).click()
+      await expect(page.locator('.govuk-error-summary')).toContainText('Enter a reason for the interim rating')
+      await expect(page.locator('.govuk-error-summary')).toContainText('Enter or select a date')
+      await assertNoReviewSaved()
+
+      const interimRatingReason = 'Urgent risk concern'
+      const date = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      const nextReviewDate = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/London',
+        day: 'numeric',
+        month: 'numeric',
+        year: 'numeric',
+      }).format(date)
+      const dateParts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Europe/London',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }).formatToParts(date)
+      const isoReviewDate = `${dateParts.find(part => part.type === 'year')?.value}-${dateParts.find(part => part.type === 'month')?.value}-${dateParts.find(part => part.type === 'day')?.value}`
+      await page.getByRole('textbox', { name: 'Interim rating reason' }).fill(interimRatingReason)
+      await page.getByRole('textbox', { name: 'Review date' }).fill(nextReviewDate)
+      await Promise.all([
+        csraApi.stubStartReview(prisoner.prisonerNumber, 'review-123'),
+        csraApi.stubSubmitInterimReviewRating(prisoner.prisonerNumber, 'review-123'),
+      ])
+      await page.getByRole('button', { name: 'Confirm interim rating', exact: true }).click()
+      await expect(page).toHaveURL(`${reviewUrl}/interim-rating-confirmed`)
+      await expect(page.getByText('John is rated High risk – general (interim)')).toBeVisible()
+      await expect(page.getByText('The interim rating will apply until the CSRA review is completed.')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'What to do next' })).toBeVisible()
+
+      const creation = await getMatchingRequests({ method: 'POST', url: reviewApiUrl })
+      expect(creation.body.requests).toHaveLength(1)
+      expect(JSON.parse(creation.body.requests[0].body)).toEqual({ prisonId: prisoner.prisonId })
+      const submission = await getMatchingRequests({ method: 'PUT', url: `${reviewApiUrl}/review-123/interim` })
+      expect(submission.body.requests).toHaveLength(1)
+      expect(JSON.parse(submission.body.requests[0].body)).toEqual({
+        rating: 'HIGH_GENERAL',
+        prisonId: prisoner.prisonId,
+        reviewComment: interimRatingReason,
+        reviewReason: reason.value,
+        mdtReviewed: false,
+        nextReviewDate: isoReviewDate,
+      })
+
+      await stubFor({
+        priority: 1,
+        request: {
+          method: 'GET',
+          url: `/csra-api/csra-review/prisoner/${prisoner.prisonerNumber}/current-rating`,
+        },
+        response: {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+          jsonBody: {
+            prisonerNumber: prisoner.prisonerNumber,
+            status: 'PROVISIONAL',
+            finalRating: null,
+            provisionalRating: 'HIGH_GENERAL',
+            provisional: true,
+            ratingStage: 'INTERIM',
+            nextReviewDate: isoReviewDate,
+            assessmentType: 'REVIEW',
+            riskTo: [],
+            vulnerabilities: [],
+            inProgress: { reviewId: 'review-123', type: 'CSRA_REVIEW' },
+            stages: [],
+          },
+        },
+      })
+      await page.getByRole('button', { name: 'Finish', exact: true }).click()
+      await expect(page).toHaveURL(overviewUrl)
+      await expect(page.getByText('High risk – general (interim)', { exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Review due by' })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Continue review', exact: true })).toBeVisible()
     })
   }
 

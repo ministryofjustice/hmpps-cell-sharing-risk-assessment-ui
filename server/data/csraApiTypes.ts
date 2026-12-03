@@ -445,6 +445,15 @@ export interface CsraReviewAnswers extends BaseAnswersObject {
   otherHighRiskIndicatorsDetail?: string | null
 }
 
+export type CsraReviewInterimStageRequest = Record<string, unknown> & {
+  rating: 'HIGH_GENERAL'
+  prisonId: string
+  reviewComment: string
+  reviewReason: CsraReviewReason
+  mdtReviewed: false
+  nextReviewDate: string
+}
+
 export type CsraReviewEvidenceSource =
   | 'ALLOCATION_BOARD'
   | 'ASSET_PLUS'

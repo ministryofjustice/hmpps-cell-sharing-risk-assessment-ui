@@ -14,6 +14,8 @@ export default class PrisonerCsraController {
     const { username } = res.locals.user
     const { prisoner } = res.locals
     delete req.session.reviewReasons?.[prisonerNumber]
+    delete req.session.reviewMdtAnswers?.[prisonerNumber]
+    delete req.session.reviewInterimAnswers?.[prisonerNumber]
 
     const csra = await csraService.getCurrentRating(username, prisonerNumber)
 

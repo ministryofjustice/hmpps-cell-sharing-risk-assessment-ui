@@ -2,6 +2,7 @@ import request from 'supertest'
 import { appWithAllRoutes, flashProvider, user } from './testutils/appSetup'
 import { Role } from '../utils/roles'
 import { CsraReview, CsraReviewAnswers } from '../data/csraApiTypes'
+import { parseUkDate } from '../utils/utils'
 import { reasonQuestion, reviewSteps } from '../lib/transactionFlow/reviewConfig'
 import RadioQuestion from '../lib/transactionFlow/questionTypes/radio'
 import YesNoWithDetailQuestion from '../lib/transactionFlow/questionTypes/yesNoWithDetail'
@@ -43,6 +44,7 @@ describe('review journey', () => {
     startCsraReview: jest.fn(),
     getReviewForEditing: jest.fn(),
     updateReviewAnswers: jest.fn(),
+    submitInterimReviewRating: jest.fn(),
     getCurrentRating: jest.fn(),
   }
   const services = {
@@ -71,11 +73,27 @@ describe('review journey', () => {
   }
   const base = '/prisoner/A1234BC/review'
 
+  function expectQuestionBannerFullWidthAndTitleInTwoThirdsColumn(text: string) {
+    expect(text).toMatch(/<div class="govuk-grid-column-full">\s*<div class="compact-prisoner-banner"/)
+    const titleStart = text.indexOf('<h1')
+    const columnStart = text.lastIndexOf('<div class="govuk-grid-column-two-thirds">', titleStart)
+    const titleColumn = text.slice(columnStart, titleStart)
+    const openDivs = titleColumn.match(/<div\b/g)?.length ?? 0
+    const closedDivs = titleColumn.match(/<\/div>/g)?.length ?? 0
+    expect(columnStart).toBeGreaterThan(-1)
+    expect(openDivs).toBeGreaterThan(closedDivs)
+  }
+
+  function expectQuestionErrorSummaryInTwoThirdsColumn(text: string) {
+    expect(text).toMatch(/<div class="govuk-grid-column-two-thirds">\s*<div class="govuk-error-summary"/)
+  }
+
   beforeEach(() => {
     jest.clearAllMocks()
     csraService.startCsraReview.mockResolvedValue({ reviewId: 'review-123' })
     csraService.getReviewForEditing.mockResolvedValue(review)
     csraService.updateReviewAnswers.mockResolvedValue(review)
+    csraService.submitInterimReviewRating.mockResolvedValue({})
     csraService.getCurrentRating.mockResolvedValue({ finalRating: 'HIGH_SPECIFIC', provisional: false })
     flashProvider.mockReturnValue([])
   })
@@ -84,12 +102,15 @@ describe('review journey', () => {
     const agent = request.agent(app())
     const reasonPage = await agent.get(`${base}/reason`)
     expect(reasonPage.status).toBe(200)
+    expectQuestionBannerFullWidthAndTitleInTwoThirdsColumn(reasonPage.text)
     expect(reasonPage.text).toContain('What is the reason for the review?')
     expect(reasonPage.text).toMatch(/<h1[^>]*>\s*What is the reason for the review\?\s*<\/h1>/)
     expect(reasonPage.text.match(/<h1\b/g)).toHaveLength(1)
     expect(reasonPage.text).toMatch(/<p>\s*Choose the reason for reviewing the prisoner’s cell sharing risk\.\s*<\/p>/)
     const invalidReason = await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'INVALID' })
     expect(invalidReason.text).toContain('Select the reason for review')
+    expectQuestionBannerFullWidthAndTitleInTwoThirdsColumn(invalidReason.text)
+    expectQuestionErrorSummaryInTwoThirdsColumn(invalidReason.text)
     expect(invalidReason.text).toMatch(/<h1[^>]*>\s*What is the reason for the review\?\s*<\/h1>/)
     expect(invalidReason.text).toContain('Choose the reason for reviewing the prisoner’s cell sharing risk.')
     expect(csraService.startCsraReview).not.toHaveBeenCalled()
@@ -144,6 +165,8 @@ describe('review journey', () => {
       activeCaseloadId: 'LEI',
     })
     await request(instance).get(`${base}/reason`).expect(302).expect('Location', '/sign-out')
+    await request(instance).get(`${base}/multidisciplinary-team-review`).expect(302).expect('Location', '/sign-out')
+    await request(instance).get(`${base}/interim-rating`).expect(302).expect('Location', '/sign-out')
     expect(csraService.startCsraReview).not.toHaveBeenCalled()
   })
 
@@ -220,6 +243,8 @@ describe('review journey', () => {
     const page = await agent.get(`${base}/${next}`).expect(200)
     if (next === 'evidence') {
       expect(page.text).toContain('Which evidence sources contain supporting information?')
+    } else if (next === 'multidisciplinary-team-review') {
+      expect(page.text).toContain('Has a multidisciplinary team reviewed the prisoner&#39;s cell sharing risk?')
     } else {
       expect(page.text).toContain('The questions for this review are not yet available')
     }
@@ -228,6 +253,148 @@ describe('review journey', () => {
     expect(csraService.startCsraReview).not.toHaveBeenCalled()
     expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
   })
+
+  it.each(['NEW_OR_ADDITIONAL_INFORMATION', 'RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING'])(
+    'stages the MDT answer for %s without saving a review',
+    async reason => {
+      const agent = request.agent(app())
+      await agent.post(`${base}/reason`).type('form').send({ reviewReason: reason }).expect(302)
+      const invalid = await agent.post(`${base}/multidisciplinary-team-review`).type('form').send({}).expect(200)
+      expect(invalid.text).toContain('Select yes if a multidisciplinary team has reviewed')
+      expectQuestionBannerFullWidthAndTitleInTwoThirdsColumn(invalid.text)
+      await agent
+        .post(`${base}/multidisciplinary-team-review`)
+        .type('form')
+        .send({ mdtReviewed: 'NO' })
+        .expect(302)
+        .expect('Location', `${base}/interim-rating`)
+      const interim = await agent.get(`${base}/interim-rating`).expect(200)
+      expect(interim.text).toContain('The prisoner must not share a cell with anyone')
+      expect(interim.text).toContain('Continue with interim rating')
+      const back = await agent.get(`${base}/multidisciplinary-team-review`).expect(200)
+      expect(back.text).toMatch(/value="NO"[^>]*checked/)
+      await agent
+        .post(`${base}/multidisciplinary-team-review`)
+        .type('form')
+        .send({ mdtReviewed: 'YES' })
+        .expect(302)
+        .expect('Location', `${base}/mdt-review-unavailable`)
+      await agent.get(`${base}/interim-rating`).expect(302).expect('Location', `${base}/multidisciplinary-team-review`)
+      expect(csraService.startCsraReview).not.toHaveBeenCalled()
+      expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
+    },
+  )
+
+  it('rejects invalid MDT answers and does not allow skipping the question', async () => {
+    const agent = request.agent(app())
+    await agent.get(`${base}/multidisciplinary-team-review`).expect(302).expect('Location', `${base}/reason`)
+    await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION' })
+    await agent.get(`${base}/interim-rating`).expect(302).expect('Location', `${base}/multidisciplinary-team-review`)
+    const invalid = await agent
+      .post(`${base}/multidisciplinary-team-review`)
+      .type('form')
+      .send({ mdtReviewed: 'INVALID' })
+      .expect(200)
+    expect(invalid.text).toContain('Select yes if a multidisciplinary team has reviewed')
+    expect(csraService.startCsraReview).not.toHaveBeenCalled()
+  })
+
+  it('validates and confirms a high general interim rating exactly once', async () => {
+    const agent = request.agent(app())
+    await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION' }).expect(302)
+    await agent.post(`${base}/multidisciplinary-team-review`).type('form').send({ mdtReviewed: 'NO' }).expect(302)
+    await agent.get(`${base}/interim-rating`).expect(200)
+    await agent.get(`${base}/confirm-interim-rating`).expect(200)
+
+    const blank = await agent.post(`${base}/confirm-interim-rating`).type('form').send({}).expect(200)
+    expectQuestionBannerFullWidthAndTitleInTwoThirdsColumn(blank.text)
+    expect(blank.text).toContain('Enter a reason for the interim rating')
+    expect(blank.text).toContain('Enter or select a date')
+    expect(csraService.startCsraReview).not.toHaveBeenCalled()
+
+    const pastDate = await agent
+      .post(`${base}/confirm-interim-rating`)
+      .type('form')
+      .send({ interimRatingReason: 'Urgent risk concern', nextReviewDate: '1/1/2000' })
+      .expect(200)
+    expect(pastDate.text).toContain('Select an available date from the calendar')
+    expect(pastDate.text).toContain('Urgent risk concern')
+    expect(csraService.startCsraReview).not.toHaveBeenCalled()
+    await agent.get(`${base}/interim-rating`).expect(200)
+    const restored = await agent.get(`${base}/confirm-interim-rating`).expect(200)
+    expect(restored.text).toContain('Urgent risk concern')
+    expect(restored.text).toContain('value="1/1/2000"')
+
+    const nextReviewDate = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/London',
+      day: 'numeric',
+      month: 'numeric',
+      year: 'numeric',
+    }).format(new Date(Date.now() + 5 * 24 * 60 * 60 * 1000))
+    await agent
+      .post(`${base}/confirm-interim-rating`)
+      .type('form')
+      .send({ interimRatingReason: 'Urgent risk concern', nextReviewDate })
+      .expect(302)
+      .expect('Location', `${base}/interim-rating-confirmed`)
+
+    expect(csraService.startCsraReview).toHaveBeenCalledTimes(1)
+    expect(csraService.startCsraReview).toHaveBeenCalledWith(user.username, prisoner.prisonerNumber, 'LEI')
+    expect(csraService.submitInterimReviewRating).toHaveBeenCalledTimes(1)
+    expect(csraService.submitInterimReviewRating).toHaveBeenCalledWith(
+      user.username,
+      prisoner.prisonerNumber,
+      'review-123',
+      {
+        rating: 'HIGH_GENERAL',
+        prisonId: 'LEI',
+        reviewComment: 'Urgent risk concern',
+        reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION',
+        mdtReviewed: false,
+        nextReviewDate: parseUkDate(nextReviewDate),
+      },
+    )
+
+    const confirmed = await agent.get(`${base}/interim-rating-confirmed`).expect(200)
+    expect(confirmed.text.match(/<h1\b/g)).toHaveLength(1)
+    expect(confirmed.text).toContain('Interim rating confirmed')
+    expect(confirmed.text).toContain('John is rated High risk – general (interim)')
+    expect(confirmed.text).toContain('The interim rating will apply until the CSRA review is completed.')
+    expect(confirmed.text).toContain('What to do next')
+    expect(confirmed.text).toContain('href="/prisoner/A1234BC"')
+    expect(confirmed.text).not.toContain('govuk-back-link')
+
+    await agent
+      .post(`${base}/confirm-interim-rating`)
+      .type('form')
+      .send({ interimRatingReason: 'Urgent risk concern', nextReviewDate })
+      .expect(302)
+      .expect('Location', `${base}/interim-rating-confirmed`)
+    expect(csraService.startCsraReview).toHaveBeenCalledTimes(1)
+    expect(csraService.submitInterimReviewRating).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['', '1/1/2099', 'Enter a reason for the interim rating'],
+    ['Urgent risk concern', 'bad-date', 'Enter the date in the correct format'],
+    ['Urgent risk concern', '1/1/2000', 'Select an available date from the calendar'],
+  ])(
+    'keeps form answers and rejects invalid interim confirmation data',
+    async (interimRatingReason, nextReviewDate, error) => {
+      const agent = request.agent(app())
+      await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING' })
+      await agent.post(`${base}/multidisciplinary-team-review`).type('form').send({ mdtReviewed: 'NO' })
+      const response = await agent
+        .post(`${base}/confirm-interim-rating`)
+        .type('form')
+        .send({ interimRatingReason, nextReviewDate })
+        .expect(200)
+      expect(response.text).toContain(error)
+      if (interimRatingReason) expect(response.text).toContain(interimRatingReason)
+      expect(csraService.startCsraReview).not.toHaveBeenCalled()
+      expect(csraService.submitInterimReviewRating).not.toHaveBeenCalled()
+    },
+  )
 
   it('rejects a reason that is unavailable for the current rating', async () => {
     csraService.getCurrentRating.mockResolvedValue({ finalRating: 'STANDARD' })
@@ -241,6 +408,22 @@ describe('review journey', () => {
     await agent.get(`${base}/evidence`).expect(302).expect('Location', `${base}/reason`)
     expect(csraService.startCsraReview).not.toHaveBeenCalled()
   })
+
+  it.each(['multidisciplinary-team-review', 'interim-rating', 'confirm-interim-rating'])(
+    'cancels from %s without starting a review',
+    async page => {
+      const agent = request.agent(app())
+      await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION' })
+      if (page !== 'multidisciplinary-team-review') {
+        await agent.post(`${base}/multidisciplinary-team-review`).type('form').send({ mdtReviewed: 'NO' })
+      }
+      const response = await agent.get(`${base}/${page}`).expect(200)
+      expect(response.text).toContain('href="/prisoner/A1234BC"')
+      await agent.get('/prisoner/A1234BC').expect(200)
+      expect(csraService.startCsraReview).not.toHaveBeenCalled()
+      expect(csraService.submitInterimReviewRating).not.toHaveBeenCalled()
+    },
+  )
 
   it('keeps entered evidence and detail on errors without saving', async () => {
     const agent = request.agent(app())
@@ -304,6 +487,27 @@ describe('review journey', () => {
     expect(page.text).toContain(`href="${base}/review-123/evidence?referrer=reviews-in-progress"`)
     expect(page.text).toContain('Continue review')
     expect(page.text).not.toContain(`${base}/reason`)
+  })
+
+  it('discards the MDT answer when the reason changes or the journey is cancelled', async () => {
+    csraService.getCurrentRating.mockResolvedValue({
+      prisonerNumber: prisoner.prisonerNumber,
+      status: 'COMPLETE',
+      finalRating: 'HIGH_SPECIFIC',
+      riskTo: [],
+      vulnerabilities: [],
+      stages: [],
+    })
+    const agent = request.agent(app())
+    await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION' })
+    await agent.post(`${base}/multidisciplinary-team-review`).type('form').send({ mdtReviewed: 'NO' })
+    await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING' })
+    await agent.get(`${base}/interim-rating`).expect(302).expect('Location', `${base}/multidisciplinary-team-review`)
+    await agent.post(`${base}/multidisciplinary-team-review`).type('form').send({ mdtReviewed: 'NO' })
+    await agent.get('/prisoner/A1234BC').expect(200)
+    await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING' })
+    await agent.get(`${base}/interim-rating`).expect(302).expect('Location', `${base}/multidisciplinary-team-review`)
+    expect(csraService.startCsraReview).not.toHaveBeenCalled()
   })
 
   it('supports future review-specific steps without losing saved answers', async () => {

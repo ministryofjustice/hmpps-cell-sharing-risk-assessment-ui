@@ -1,0 +1,45 @@
+{% extends "../partials/layout.njk" %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% set pageTitle = applicationName + " - " + title %}
+{% set headingColumnWidth = "two-thirds" %}
+{% set headingBannerFullWidth = true %}
+
+{% block headingBanner %}
+  {% include "../partials/compactPrisonerBanner.njk" %}
+{% endblock %}
+
+{% block heading %}
+  {{ super() }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% if page == 'question' %}
+        <form method="post" action>
+          <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+          {{ govukRadios({
+            id: "mdtReviewed",
+            name: "mdtReviewed",
+            fieldset: { legend: { text: title, classes: "govuk-visually-hidden" } },
+            items: [{ text: "Yes", value: "YES" }, { text: "No", value: "NO" }],
+            value: answer,
+            errorMessage: validationErrors.mdtReviewed
+          }) }}
+          {{ govukButton({ text: "Continue" }) }}
+        </form>
+      {% elif page == 'interim' %}
+        <div class="govuk-!-margin-bottom-4">
+          <p class="govuk-body">As the prisoner's risk has not been reviewed by an MDT, you can set an interim high general rating.</p>
+          <p class="govuk-body">The prisoner must not share a cell with anyone until an MDT has reviewed their risk and the outcome of the review has been recorded.</p>
+        </div>
+        {{ govukButton({ text: "Continue with interim rating", href: continueLink }) }}
+      {% else %}
+        <p class="govuk-body">The questions for this review are not yet available. No review has been started.</p>
+      {% endif %}
+      <p class="govuk-body"><a class="govuk-link" href="{{ cancelLink }}">Cancel</a></p>
+    </div>
+  </div>
+{% endblock %}
