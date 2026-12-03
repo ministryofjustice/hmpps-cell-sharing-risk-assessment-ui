@@ -6,6 +6,7 @@ import { eraseRemovedSteps, validateStep } from '../lib/transactionFlow/stepSubm
 import { findNextAvailableStep, findPreviousStep } from '../lib/transactionFlow/stepNavigation'
 import type { Services } from '../services'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
+import { clearInterimJourney, getInterimAnswers } from './reviewInterimJourney'
 
 type Dependencies = Pick<Services, 'csraService'>
 
@@ -50,7 +51,7 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
     const refs = referrerStack(req.query.referrer)
     const sessionKey = reasonSessionKey(prisonerNumber, reviewId)
     const stagedReason = req.session.reviewReasons?.[sessionKey]
-    if (persistence === 'stage-reason' && !reviewId && req.session.reviewInterimAnswers?.[sessionKey]?.reviewId) {
+    if (persistence === 'stage-reason' && !reviewId && getInterimAnswers(req, sessionKey).reviewId) {
       res.redirect(appendReferrers(`${base}/confirm-interim-rating`, refs))
       return
     }
@@ -120,8 +121,7 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
         if (persistence === 'stage-reason') {
           if (!isReason(req.body.reviewReason)) throw BadRequest('Invalid review reason')
           if (!reviewId && stagedReason !== req.body.reviewReason) {
-            delete req.session.reviewMdtAnswers?.[sessionKey]
-            delete req.session.reviewInterimAnswers?.[sessionKey]
+            clearInterimJourney(req, sessionKey)
           }
           req.session.reviewReasons = { ...req.session.reviewReasons, [sessionKey]: req.body.reviewReason }
           const nextAnswers = { ...(savedAnswers ?? { evidenceSources: [] }), reviewReason: req.body.reviewReason }
