@@ -25,6 +25,7 @@ import type {
   CsraReview,
   CsraReviewAnswers,
   CsraReviewInterimStageRequest,
+  CsraReviewStageRequest,
 } from './csraApiTypes'
 
 export default class CsraApiClient extends BaseApiClient {
@@ -210,6 +211,16 @@ export default class CsraApiClient extends BaseApiClient {
     CsraReviewInterimStageRequest
   >({
     path: '/csra-review/prisoner/:prisonerNumber/review/:reviewId/interim',
+    requestType: 'put',
+    options: { asSystem: true },
+  })
+
+  submitFinalReview = this.apiCall<
+    CsraDetailedRating,
+    { prisonerNumber: string; reviewId: string },
+    CsraReviewStageRequest
+  >({
+    path: '/csra-review/prisoner/:prisonerNumber/review/:reviewId/final',
     requestType: 'put',
     options: { asSystem: true },
   })

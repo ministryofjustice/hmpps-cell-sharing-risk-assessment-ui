@@ -2,69 +2,25 @@ import { Request, Response } from 'express'
 
 import type { Services } from '../services'
 import required from '../lib/transactionFlow/validations/required'
-import validDate from '../lib/transactionFlow/validations/validDate'
-import futureDate from '../lib/transactionFlow/validations/futureDate'
 import { capFirst, csraRatingLabel, parseUkDate } from '../utils/utils'
 import {
   CsraAssessmentStageRequest,
   CsraRiskToCategory,
-  csraRiskToCategoryLabelMap,
   csraRiskToCategoryOrder,
   CsraVulnerabilityCategory,
-  csraVulnerabilityCategoryLabelMap,
   csraVulnerabilityCategoryOrder,
 } from '../data/csraApiTypes'
 import CsraFormController, { CsraFormParamType } from './csraFormController'
 import { AssessmentSubmitType } from '../utils/getAssessmentSubmitStatus'
 import { appendReferrers } from '../utils/breadcrumbOrigins'
-import FeComponentsService from '../services/feComponentsService'
-import ValidationFunction from '../lib/transactionFlow/validations/validationFunction'
+import {
+  confirmRatingValidators,
+  populateRatingCategories,
+  ratingCategoryFields,
+  selectedCategories,
+} from './confirmRatingFields'
 
 type Dependencies = Pick<Services, 'csraService'>
-
-const selectedCategories = <Category extends string>(value: unknown, categories: readonly Category[]): Category[] => {
-  let selections: unknown[]
-  if (typeof value === 'string') {
-    selections = [value]
-  } else if (Array.isArray(value)) {
-    selections = value
-  } else {
-    selections = []
-  }
-
-  return selections.filter(
-    (category): category is Category =>
-      typeof category === 'string' && categories.some(allowedCategory => allowedCategory === category),
-  )
-}
-
-const validateCategories =
-  <Category extends string>(categories: readonly Category[], errorMessage: string): ValidationFunction =>
-  value => {
-    if (value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)) {
-      return null
-    }
-
-    let selections: unknown[]
-    if (typeof value === 'string') {
-      selections = [value]
-    } else if (Array.isArray(value)) {
-      selections = value
-    } else {
-      return errorMessage
-    }
-
-    if (
-      selections.some(
-        selection => typeof selection !== 'string' || !categories.some(category => category === selection),
-      ) ||
-      (selections.some(selection => selection === 'NONE') && selections.length > 1)
-    ) {
-      return errorMessage
-    }
-
-    return null
-  }
 
 type CsraConfirmRatingParamType = CsraFormParamType & {
   rating: string
@@ -76,51 +32,7 @@ export default class CsraConfirmRatingController extends CsraFormController<Csra
       {
         validators: {
           assessmentComment: { validators: [required('Enter an assessment comment')] },
-          nextReviewDate: {
-            validators: [
-              required('Enter or select a date'),
-              validDate({
-                WRONG_FORMAT: 'Enter the date in the correct format, for example, 17/5/2024',
-                INCOMPLETE: 'Enter a full date, for example 17/5/2024',
-                NON_EXISTENT: 'Enter a real date',
-              }),
-              futureDate('Select an available date from the calendar'),
-            ],
-          },
-          riskTo: {
-            validators: [
-              required('Select who this person is a risk to'),
-              validateCategories(csraRiskToCategoryOrder, 'Select valid groups this person is a risk to'),
-            ],
-          },
-          ...Object.fromEntries(
-            csraRiskToCategoryOrder
-              .filter(cat => cat !== 'NONE')
-              .map(cat => [
-                `RISK_TO_${cat}_DETAILS`,
-                {
-                  summaryPrefix: csraRiskToCategoryLabelMap[cat],
-                  validators: [required('Enter details of who this person is a risk to')],
-                },
-              ]),
-          ),
-          vulnerabilities: {
-            validators: [
-              required('Select whether this person is part of a vulnerable or at risk group'),
-              validateCategories(csraVulnerabilityCategoryOrder, 'Select valid vulnerable or at risk groups'),
-            ],
-          },
-          ...Object.fromEntries(
-            csraVulnerabilityCategoryOrder
-              .filter(cat => cat !== 'NONE')
-              .map(cat => [
-                `VULNERABILITIES_${cat}_DETAILS`,
-                {
-                  summaryPrefix: csraVulnerabilityCategoryLabelMap[cat],
-                  validators: [required('Enter details of why this person is vulnerable or at risk')],
-                },
-              ]),
-          ),
+          ...confirmRatingValidators,
         },
         viewPath: 'pages/csraConfirmRating',
       },
@@ -134,68 +46,7 @@ export default class CsraConfirmRatingController extends CsraFormController<Csra
       return
     }
 
-    const { locals } = res
-    const selectedRiskTo = selectedCategories(locals.values?.riskTo, csraRiskToCategoryOrder)
-    const selectedVulnerabilities = selectedCategories(locals.values?.vulnerabilities, csraVulnerabilityCategoryOrder)
-
-    locals.riskToItems = csraRiskToCategoryOrder.flatMap(
-      cat =>
-        [
-          cat === 'NONE'
-            ? {
-                divider: 'or',
-              }
-            : null,
-          {
-            value: cat,
-            text: csraRiskToCategoryLabelMap[cat],
-            checked: selectedRiskTo.includes(cat),
-            ...(cat === 'NONE'
-              ? { behaviour: 'exclusive' }
-              : {
-                  conditional: {
-                    html: FeComponentsService.getComponent('govukTextarea', {
-                      id: `RISK_TO_${cat}_DETAILS`,
-                      name: `RISK_TO_${cat}_DETAILS`,
-                      classes: 'govuk-!-width-three-quarters',
-                      label: { text: 'Provide details of who this person is a risk to.' },
-                      value: locals.values?.[`RISK_TO_${cat}_DETAILS`],
-                      errorMessage: locals.validationErrors?.[`RISK_TO_${cat}_DETAILS`],
-                    }),
-                  },
-                }),
-          },
-        ].filter(i => i),
-
-      (locals.vulnerabilitiesItems = csraVulnerabilityCategoryOrder.flatMap(cat =>
-        [
-          cat === 'NONE'
-            ? {
-                divider: 'or',
-              }
-            : null,
-          {
-            value: cat,
-            text: csraVulnerabilityCategoryLabelMap[cat],
-            checked: selectedVulnerabilities.includes(cat),
-            ...(cat === 'NONE'
-              ? { behaviour: 'exclusive' }
-              : {
-                  conditional: {
-                    html: FeComponentsService.getComponent('govukTextarea', {
-                      id: `VULNERABILITIES_${cat}_DETAILS`,
-                      name: `VULNERABILITIES_${cat}_DETAILS`,
-                      classes: 'govuk-!-width-three-quarters',
-                      label: { text: 'Provide details of why this person is vulnerable or at risk.' },
-                      value: locals.values?.[`VULNERABILITIES_${cat}_DETAILS`],
-                      errorMessage: locals.validationErrors?.[`VULNERABILITIES_${cat}_DETAILS`],
-                    }),
-                  },
-                }),
-          },
-        ].filter(i => i),
-      )),
-    )
+    populateRatingCategories(res)
   }
 
   protected override async setupLocals(req: Request<CsraConfirmRatingParamType>, res: Response): Promise<boolean> {
@@ -303,16 +154,7 @@ export default class CsraConfirmRatingController extends CsraFormController<Csra
     }
 
     if (rating === 'HIGH_SPECIFIC') {
-      fields.unshift(
-        'riskTo',
-        ...selectedCategories(req.body?.riskTo, csraRiskToCategoryOrder)
-          .filter(cat => cat !== 'NONE')
-          .map(cat => `RISK_TO_${cat}_DETAILS`),
-        'vulnerabilities',
-        ...selectedCategories(req.body?.vulnerabilities, csraVulnerabilityCategoryOrder)
-          .filter(cat => cat !== 'NONE')
-          .map(cat => `VULNERABILITIES_${cat}_DETAILS`),
-      )
+      fields.unshift(...ratingCategoryFields(req.body))
     }
 
     return fields

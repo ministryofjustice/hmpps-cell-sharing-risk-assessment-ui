@@ -388,9 +388,7 @@ test.describe('Review reason', () => {
     await page.getByRole('radio', { name: 'Standard risk', exact: true }).check()
     await page.getByRole('button', { name: 'Continue', exact: true }).click()
     await expect(page).toHaveURL(`${reviewUrl}/review-123/confirm-rating/STANDARD`)
-    await expect(
-      page.getByText('Rating confirmation for reviews is not yet available.', { exact: false }),
-    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Confirm CSRA rating', exact: true })).toBeVisible()
     await page.getByRole('link', { name: 'Back', exact: true }).click()
     await expect(page.getByRole('radio', { name: 'Standard risk', exact: true })).toBeChecked()
     await expect(page.locator('.govuk-inset-text strong')).toHaveText('High risk – general')

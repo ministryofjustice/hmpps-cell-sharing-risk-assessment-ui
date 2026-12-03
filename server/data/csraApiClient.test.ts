@@ -12,6 +12,7 @@ import type {
   CsraPrisonPrisonerList,
   CsraPrisonRatingSummary,
   CsraReviewHistory,
+  CsraReviewStageRequest,
 } from './csraApiTypes'
 
 describe('CsraApiClient', () => {
@@ -74,6 +75,31 @@ describe('CsraApiClient', () => {
       { prisonerNumber: 'A1234BC', reviewId: 'review-123' },
       request,
     )
+    expect(scope.isDone()).toBe(true)
+    expect(mockAuthenticationClient.getToken).toHaveBeenCalledWith('AUSER_GEN')
+  })
+
+  it('confirms a final review with its saved answers using a system token', async () => {
+    const payload: CsraReviewStageRequest = {
+      rating: 'STANDARD',
+      prisonId: 'LEI',
+      reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW',
+      evidenceSources: [{ source: 'PNC' }],
+      reviewComment: 'Review complete',
+      mdtChairName: 'Sue Carter',
+      riskTo: [],
+      vulnerabilities: [],
+    }
+    const scope = nock(config.apis.csraApi.url)
+      .put('/csra-review/prisoner/A1234BC/review/review-123/final', payload)
+      .matchHeader('authorization', 'Bearer test-system-token')
+      .reply(200, { finalRating: 'STANDARD', inProgress: null })
+    const result = await csraApiClient.submitFinalReview(
+      'AUSER_GEN',
+      { prisonerNumber: 'A1234BC', reviewId: 'review-123' },
+      payload,
+    )
+    expect(result).toEqual({ finalRating: 'STANDARD', inProgress: null })
     expect(scope.isDone()).toBe(true)
     expect(mockAuthenticationClient.getToken).toHaveBeenCalledWith('AUSER_GEN')
   })

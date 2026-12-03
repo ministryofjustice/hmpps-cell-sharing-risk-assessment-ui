@@ -13,7 +13,7 @@ function isRating(value: unknown): value is Rating {
 }
 
 export default function reviewSelectRatingController({ csraService }: Dependencies) {
-  const handler: RequestHandler<{ reviewId: string; rating?: string }> = async (req, res) => {
+  const handler: RequestHandler<{ reviewId: string }> = async (req, res) => {
     const { prisonerNumber } = res.locals.prisoner
     const { reviewId } = req.params
     const review = await csraService.getReviewForEditing(res.locals.user.username, prisonerNumber, reviewId)
@@ -24,23 +24,12 @@ export default function reviewSelectRatingController({ csraService }: Dependenci
     const evidenceLink = appendReferrers(`${base}/evidence`, refs)
     const cancelLink = appendReferrers(`/prisoner/${prisonerNumber}`, refs)
     const { answers } = currentAnswers(review)
-    if (answers.reviewReason !== 'SHORT_TERM_HIGH_RISK_REVIEW' || !answers.evidenceSources.length) {
+    if (!answers.reviewReason || !answers.evidenceSources.length) {
       res.redirect(evidenceLink)
       return
     }
 
     const sessionKey = `${prisonerNumber}:${reviewId}`
-    if (req.params.rating) {
-      if (!isRating(req.params.rating)) throw NotFound('Rating not found')
-      res.render('pages/reviewRatingPending', {
-        title: 'Confirm CSRA rating',
-        rating: req.params.rating,
-        backLink: appendReferrers(`${base}/select-rating`, refs),
-        cancelLink,
-      })
-      return
-    }
-
     const submitted = req.body?.selectedRating
     if (req.method === 'POST' && isRating(submitted)) {
       req.session.reviewSelectedRatings = { ...req.session.reviewSelectedRatings, [sessionKey]: submitted }

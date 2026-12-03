@@ -11,6 +11,7 @@ import type {
   CsraReviewHistory,
   CsraAssessmentStageAnswers,
   CsraAssessmentFinalStageRequest,
+  CsraReviewStageRequest,
 } from '../data/csraApiTypes'
 
 jest.mock('../data')
@@ -31,6 +32,8 @@ describe('CsraService', () => {
       cancelCsraAssessment: jest.fn(),
       submitProvisionalRating: jest.fn(),
       submitFinalRating: jest.fn(),
+      getReviewForEditing: jest.fn(),
+      submitFinalReview: jest.fn(),
       getRatingSummary: jest.fn(),
       getHighRiskDueForReview: jest.fn(),
       getPrisonPrisoners: jest.fn(),
@@ -52,6 +55,32 @@ describe('CsraService', () => {
 
       expect(result).toEqual(currentRating)
       expect(csraApiClient.getCurrentCsraRating).toHaveBeenCalledWith('AUSER_GEN', { prisonerNumber: 'A1234BC' })
+    })
+  })
+
+  describe('submitFinalReview', () => {
+    const payload: CsraReviewStageRequest = {
+      rating: 'STANDARD',
+      prisonId: 'LEI',
+      reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW',
+      evidenceSources: [{ source: 'PNC' }],
+      reviewComment: 'Review complete',
+      mdtChairName: 'Sue Carter',
+      riskTo: [],
+      vulnerabilities: [],
+    }
+    it('submits the final review payload to the API client', async () => {
+      const currentRating = { finalRating: 'STANDARD', inProgress: null } as CsraDetailedRating
+      csraApiClient.submitFinalReview.mockResolvedValue(currentRating)
+      await expect(csraService.submitFinalReview('AUSER_GEN', 'A1234BC', 'review-123', payload)).resolves.toBe(
+        currentRating,
+      )
+      expect(csraApiClient.submitFinalReview).toHaveBeenCalledWith(
+        'AUSER_GEN',
+        { prisonerNumber: 'A1234BC', reviewId: 'review-123' },
+        payload,
+      )
+      expect(csraApiClient.getReviewForEditing).not.toHaveBeenCalled()
     })
   })
 

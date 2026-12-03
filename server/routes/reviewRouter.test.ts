@@ -135,7 +135,7 @@ describe('review journey', () => {
       .type('form')
       .send({ evidenceSources: ['PNC', 'OTHER'], otherEvidenceDetail: '  Staff record  ' })
       .expect(302)
-    expect(result.headers.location).toBe('/prisoner/A1234BC')
+    expect(result.headers.location).toBe(`${base}/review-123/select-rating`)
     expect(csraService.startCsraReview).toHaveBeenCalledWith(user.username, 'A1234BC', 'LEI', {
       reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION',
       evidenceSources: [{ source: 'PNC' }, { source: 'OTHER', details: 'Staff record' }],
@@ -537,7 +537,7 @@ describe('review journey', () => {
         .type('form')
         .send({ offenceMurderManslaughterDetail: 'FIRST', version: '3' })
         .expect(302)
-        .expect('Location', '/prisoner/A1234BC')
+        .expect('Location', `${base}/review-123/select-rating`)
       expect(csraService.updateReviewAnswers).toHaveBeenCalledWith(user.username, 'A1234BC', 'review-123', 'LEI', 3, {
         ...review.stages[0].answers,
         offenceMurderManslaughterDetail: 'FIRST',
@@ -621,7 +621,7 @@ describe('review journey', () => {
         .type('form')
         .send({ offenceAssistingSuicideDetail: 'SECOND', version: '3' })
         .expect(302)
-        .expect('Location', '/prisoner/A1234BC')
+        .expect('Location', `${base}/review-123/select-rating`)
       expect(csraService.startCsraReview).toHaveBeenCalledTimes(1)
       expect(csraService.updateReviewAnswers).toHaveBeenCalledTimes(2)
     } finally {
@@ -745,7 +745,7 @@ describe('review journey', () => {
       .type('form')
       .send({ evidenceSources: 'PNC', version: '3' })
       .expect(302)
-      .expect('Location', '/prisoner/A1234BC')
+      .expect('Location', `${base}/review-123/select-rating`)
     expect(csraService.updateReviewAnswers).toHaveBeenCalledWith(user.username, 'A1234BC', 'review-123', 'LEI', 3, {
       ...review.stages[0].answers,
     })
@@ -936,8 +936,9 @@ describe('review journey', () => {
           .send({ selectedRating })
           .expect(302)
           .expect('Location', `${base}/review-123/confirm-rating/${selectedRating}?referrer=reviews-in-progress`)
-        const pending = await agent.get(`${base}/review-123/confirm-rating/${selectedRating}`).expect(200)
-        expect(pending.text).toContain('Rating confirmation for reviews is not yet available.')
+        const confirmation = await agent.get(`${base}/review-123/confirm-rating/${selectedRating}`).expect(200)
+        expect(confirmation.text).toContain('Confirm CSRA rating')
+        expect(confirmation.text).toContain('Name of multidisciplinary meeting chair')
         const page = await agent.get(`${base}/review-123/select-rating`).expect(200)
         expect(page.text).toMatch(new RegExp(`value="${selectedRating}"[^>]*checked`))
         expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
