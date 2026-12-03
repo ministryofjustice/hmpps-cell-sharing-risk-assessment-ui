@@ -1,0 +1,21 @@
+{% extends "../partials/layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% set pageTitle = applicationName + " - " + title %}
+{% set headingColumnWidth = "two-thirds" %}
+{% set headingBannerFullWidth = true %}
+
+{% block headingBanner %}
+  {% include "../partials/compactPrisonerBanner.njk" %}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <p class="govuk-body">As the prisoner's risk has not been reviewed by an MDT, you can set an interim high general rating.</p>
+      <p class="govuk-body">The prisoner must not share a cell with anyone until an MDT has reviewed their risk and the outcome of the review has been recorded.</p>
+      {{ govukButton({ text: "Continue with interim rating", href: continueLink }) }}
+      <p class="govuk-body"><a class="govuk-link" href="{{ cancelLink }}">Cancel</a></p>
+    </div>
+  </div>
+{% endblock %}

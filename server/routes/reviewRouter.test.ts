@@ -965,4 +965,177 @@ describe('review journey', () => {
     csraService.getReviewForEditing.mockResolvedValue({ ...review, prisonerNumber: 'B1234CD' })
     await request(app()).get(`${base}/review-123`).expect(404)
   })
+
+  describe('interim rating journey', () => {
+    const referrer = '?referrer=reviews-in-progress'
+    const validNextReviewDate = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/London',
+      day: 'numeric',
+      month: 'numeric',
+      year: 'numeric',
+    }).format(new Date(Date.now() + 5 * 24 * 60 * 60 * 1000))
+    const validAnswers = { interimRatingReason: 'Urgent risk concern', nextReviewDate: validNextReviewDate }
+
+    const answerMdtNo = async (agent: ReturnType<typeof request.agent>) => {
+      await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION' })
+      await agent.post(`${base}/multidisciplinary-team-review`).type('form').send({ mdtReviewed: 'NO' })
+    }
+
+    const startReviewButFailToSubmit = async (agent: ReturnType<typeof request.agent>) => {
+      await answerMdtNo(agent)
+      csraService.submitInterimReviewRating.mockRejectedValueOnce(new Error('API unavailable'))
+      await agent.post(`${base}/confirm-interim-rating`).type('form').send(validAnswers).expect(500)
+    }
+
+    it('links every page to the previous step and keeps the referrer', async () => {
+      const agent = request.agent(app())
+      await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION' })
+
+      const mdt = await agent.get(`${base}/multidisciplinary-team-review${referrer}`).expect(200)
+      expect(mdt.text).toContain(`href="${base}/reason${referrer}"`)
+      expect(mdt.text).toContain(`href="/prisoner/A1234BC${referrer}"`)
+      await agent
+        .post(`${base}/multidisciplinary-team-review${referrer}`)
+        .type('form')
+        .send({ mdtReviewed: 'NO' })
+        .expect('Location', `${base}/interim-rating${referrer}`)
+
+      const interim = await agent.get(`${base}/interim-rating${referrer}`).expect(200)
+      expect(interim.text).toContain(`href="${base}/multidisciplinary-team-review${referrer}"`)
+      expect(interim.text).toContain(`href="${base}/confirm-interim-rating${referrer}"`)
+      expect(interim.text).toContain(`href="/prisoner/A1234BC${referrer}"`)
+
+      const confirm = await agent.get(`${base}/confirm-interim-rating${referrer}`).expect(200)
+      expect(confirm.text).toContain(`href="${base}/interim-rating${referrer}"`)
+      expect(confirm.text).toContain(`href="/prisoner/A1234BC${referrer}"`)
+      expect(confirm.text).toContain('High risk – general (interim)')
+      await agent
+        .post(`${base}/confirm-interim-rating${referrer}`)
+        .type('form')
+        .send(validAnswers)
+        .expect('Location', `${base}/interim-rating-confirmed${referrer}`)
+
+      const confirmed = await agent.get(`${base}/interim-rating-confirmed${referrer}`).expect(200)
+      expect(confirmed.text).toContain(`href="/prisoner/A1234BC${referrer}"`)
+    })
+
+    it('shows the follow-on placeholder only when the MDT has reviewed the risk', async () => {
+      const agent = request.agent(app())
+      await answerMdtNo(agent)
+      await agent
+        .get(`${base}/mdt-review-unavailable`)
+        .expect(302)
+        .expect('Location', `${base}/multidisciplinary-team-review`)
+      await agent.post(`${base}/multidisciplinary-team-review`).type('form').send({ mdtReviewed: 'YES' })
+      const page = await agent.get(`${base}/mdt-review-unavailable`).expect(200)
+      expect(page.text).toContain('The questions for this review are not yet available')
+      expect(page.text).toContain(`href="${base}/multidisciplinary-team-review"`)
+      await agent
+        .get(`${base}/confirm-interim-rating`)
+        .expect(302)
+        .expect('Location', `${base}/multidisciplinary-team-review`)
+    })
+
+    it('discards entered interim answers when the MDT answer changes to yes', async () => {
+      const agent = request.agent(app())
+      await answerMdtNo(agent)
+      await agent
+        .post(`${base}/confirm-interim-rating`)
+        .type('form')
+        .send({ interimRatingReason: 'Discard me', nextReviewDate: '' })
+      await agent.post(`${base}/multidisciplinary-team-review`).type('form').send({ mdtReviewed: 'YES' })
+      await agent.post(`${base}/multidisciplinary-team-review`).type('form').send({ mdtReviewed: 'NO' })
+      const confirm = await agent.get(`${base}/confirm-interim-rating`).expect(200)
+      expect(confirm.text).not.toContain('Discard me')
+    })
+
+    it('does not show the confirmation page before the interim rating is confirmed', async () => {
+      const agent = request.agent(app())
+      await answerMdtNo(agent)
+      await agent
+        .get(`${base}/interim-rating-confirmed`)
+        .expect(302)
+        .expect('Location', `${base}/confirm-interim-rating`)
+    })
+
+    it('returns to the reason page when the staged reason is no longer available', async () => {
+      const agent = request.agent(app())
+      await answerMdtNo(agent)
+      csraService.getCurrentRating.mockResolvedValue({ finalRating: 'HIGH_GENERAL', ratingStage: 'FINAL' })
+      for (const page of ['multidisciplinary-team-review', 'interim-rating', 'confirm-interim-rating']) {
+        // eslint-disable-next-line no-await-in-loop
+        await agent.get(`${base}/${page}`).expect(302).expect('Location', `${base}/reason`)
+      }
+      expect(csraService.startCsraReview).not.toHaveBeenCalled()
+    })
+
+    it('resumes the started review when submitting the interim rating fails', async () => {
+      const agent = request.agent(app())
+      await startReviewButFailToSubmit(agent)
+      csraService.getCurrentRating.mockResolvedValue({ finalRating: 'HIGH_GENERAL', ratingStage: 'FINAL' })
+
+      for (const page of ['reason', 'multidisciplinary-team-review', 'interim-rating']) {
+        // eslint-disable-next-line no-await-in-loop
+        await agent.get(`${base}/${page}`).expect(302).expect('Location', `${base}/confirm-interim-rating`)
+      }
+      const retry = await agent.get(`${base}/confirm-interim-rating`).expect(200)
+      expect(retry.text).toContain('Urgent risk concern')
+      expect(csraService.getReviewForEditing).toHaveBeenCalledWith(user.username, prisoner.prisonerNumber, 'review-123')
+
+      await agent
+        .post(`${base}/confirm-interim-rating`)
+        .type('form')
+        .send(validAnswers)
+        .expect('Location', `${base}/interim-rating-confirmed`)
+      expect(csraService.startCsraReview).toHaveBeenCalledTimes(1)
+      expect(csraService.submitInterimReviewRating).toHaveBeenCalledTimes(2)
+      expect(csraService.submitInterimReviewRating).toHaveBeenLastCalledWith(
+        user.username,
+        prisoner.prisonerNumber,
+        'review-123',
+        expect.objectContaining({ rating: 'HIGH_GENERAL', mdtReviewed: false }),
+      )
+    })
+
+    it('treats an interim rating already saved by the API as confirmed', async () => {
+      const agent = request.agent(app())
+      await startReviewButFailToSubmit(agent)
+      csraService.getReviewForEditing.mockResolvedValue({ ...review, interimResult: 'HIGH_GENERAL' })
+
+      await agent
+        .get(`${base}/confirm-interim-rating`)
+        .expect(302)
+        .expect('Location', `${base}/interim-rating-confirmed`)
+      await agent.get(`${base}/interim-rating-confirmed`).expect(200)
+      for (const page of ['multidisciplinary-team-review', 'interim-rating', 'confirm-interim-rating']) {
+        // eslint-disable-next-line no-await-in-loop
+        await agent.get(`${base}/${page}`).expect(302).expect('Location', `${base}/interim-rating-confirmed`)
+      }
+      expect(csraService.submitInterimReviewRating).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+      ['missing', null],
+      ['for another prisoner', { ...review, prisonerNumber: 'B1234CD' }],
+    ])('returns not found when the started review is %s', async (_description, startedReview) => {
+      const agent = request.agent(app())
+      await startReviewButFailToSubmit(agent)
+      csraService.getReviewForEditing.mockResolvedValue(startedReview)
+      await agent.get(`${base}/confirm-interim-rating`).expect(404)
+      await agent.post(`${base}/confirm-interim-rating`).type('form').send(validAnswers).expect(404)
+      expect(csraService.submitInterimReviewRating).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not save without an active caseload', async () => {
+      const agent = request.agent(
+        appWithAllRoutes({
+          services: services as never,
+          userSupplier: () => ({ ...user, userRoles: [Role.CSRA__REVIEW_EDIT] }),
+        }),
+      )
+      await answerMdtNo(agent)
+      await agent.post(`${base}/confirm-interim-rating`).type('form').send(validAnswers).expect(400)
+      expect(csraService.startCsraReview).not.toHaveBeenCalled()
+    })
+  })
 })
