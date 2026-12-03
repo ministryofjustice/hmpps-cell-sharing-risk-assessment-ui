@@ -1,0 +1,77 @@
+{% extends "../partials/layout.njk" %}
+{% from "govuk/components/textarea/macro.njk" import govukTextarea %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "moj/components/date-picker/macro.njk" import mojDatePicker %}
+{% from "moj/components/ticket-panel/macro.njk" import mojTicketPanel %}
+
+{% set pageTitle = applicationName + " - " + title %}
+{% set headingColumnWidth = "two-thirds" %}
+{% set headingBannerFullWidth = true %}
+{% set exampleDate = tomorrow() | formatUkDate %}
+
+{% block headingBanner %}
+  {% include "../partials/compactPrisonerBanner.njk" %}
+{% endblock %}
+
+{% block heading %}
+  {{ super() }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <form method="post" action>
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        {% for key in referrers %}
+          <input type="hidden" name="referrer" value="{{ key }}">
+        {% endfor %}
+
+        {{ mojTicketPanel({
+          classes: 'govuk-!-margin-top-4 govuk-!-margin-bottom-6',
+          items: [{
+            html: '
+              <p class="govuk-!-margin-bottom-0">CSRA rating</p>
+              <p class="govuk-heading-m">High risk – general (interim)</p>',
+            classes: "moj-ticket-panel__content--blue-background"
+          }]
+        }) }}
+
+        {{ govukTextarea({
+          name: "interimRatingReason",
+          label: {
+            text: "Interim rating reason",
+            classes: 'govuk-fieldset__legend--m'
+          },
+          hint: {
+            text: "Briefly explain the reason for applying the interim rating.",
+            classes: 'govuk-!-margin-bottom-3'
+          },
+          value: values.interimRatingReason,
+          errorMessage: validationErrors.interimRatingReason,
+          attributes: { rows: 5 }
+        }) }}
+
+        {{ mojDatePicker({
+          id: "nextReviewDate",
+          name: "nextReviewDate",
+          label: {
+            text: "Review date",
+            classes: 'govuk-fieldset__legend--m'
+          },
+          value: values.nextReviewDate,
+          errorMessage: validationErrors.nextReviewDate,
+          hint: {
+            html: "<p class=\"govuk-!-margin-bottom-2\">Enter when the CSRA should be reviewed.</p>For example, " + exampleDate + ".",
+            classes: 'govuk-!-margin-bottom-1'
+          },
+          minDate: exampleDate,
+          classes: 'govuk-!-margin-bottom-3'
+        }) }}
+
+        {{ govukButton({ text: "Confirm interim rating" }) }}
+      </form>
+
+      <p class="govuk-body"><a class="govuk-link" href="{{ cancelLink }}">Cancel</a></p>
+    </div>
+  </div>
+{% endblock %}

@@ -16,6 +16,7 @@ import type {
   CsraReviewHistory,
   CsraReviewsInProgress,
   CsraReviewAnswers,
+  CsraReviewInterimStageRequest,
 } from '../data/csraApiTypes'
 
 export default class CsraService {
@@ -137,8 +138,12 @@ export default class CsraService {
     return this.csraApiClient.startCsraAssessment(username, { prisonerNumber }, { prisonId })
   }
 
-  startCsraReview(username: string, prisonerNumber: string, prisonId: string, answers: CsraReviewAnswers) {
-    return this.csraApiClient.startCsraReview(username, { prisonerNumber }, { prisonId, answers })
+  startCsraReview(username: string, prisonerNumber: string, prisonId: string, answers?: CsraReviewAnswers) {
+    return this.csraApiClient.startCsraReview(
+      username,
+      { prisonerNumber },
+      { prisonId, ...(answers ? { answers } : {}) },
+    )
   }
 
   getReviewForEditing(username: string, prisonerNumber: string, reviewId: string) {
@@ -158,6 +163,15 @@ export default class CsraService {
       { prisonerNumber, reviewId },
       { prisonId, version, answers },
     )
+  }
+
+  submitInterimReviewRating(
+    username: string,
+    prisonerNumber: string,
+    reviewId: string,
+    request: CsraReviewInterimStageRequest,
+  ) {
+    return this.csraApiClient.submitInterimReviewRating(username, { prisonerNumber, reviewId }, request)
   }
 
   cancelCsraAssessment(

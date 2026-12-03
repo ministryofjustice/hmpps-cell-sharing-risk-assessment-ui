@@ -2,6 +2,7 @@ import { type RequestHandler } from 'express'
 
 import type { Services } from '../services'
 import { populateUserDisplayNames } from '../utils/populateUserDisplayNames'
+import { clearInterimJourney } from './reviewInterimJourney'
 
 type Dependencies = Pick<Services, 'csraService' | 'manageUsersService'>
 
@@ -14,6 +15,7 @@ export default class PrisonerCsraController {
     const { username } = res.locals.user
     const { prisoner } = res.locals
     delete req.session.reviewReasons?.[prisonerNumber]
+    clearInterimJourney(req, prisonerNumber)
 
     const csra = await csraService.getCurrentRating(username, prisonerNumber)
 

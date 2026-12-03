@@ -11,6 +11,16 @@ export declare module 'express-session' {
     systemToken: string
     reviewReasons?: Record<string, CsraReviewReason>
     reviewSelectedRatings?: Record<string, 'HIGH_GENERAL' | 'HIGH_SPECIFIC' | 'STANDARD'>
+    reviewMdtAnswers?: Record<string, 'YES' | 'NO'>
+    reviewInterimAnswers?: Record<
+      string,
+      {
+        interimRatingReason?: string
+        nextReviewDate?: string
+        reviewId?: string
+        confirmed?: boolean
+      }
+    >
   }
 }
 

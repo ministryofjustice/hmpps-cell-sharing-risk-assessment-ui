@@ -1,0 +1,38 @@
+{% extends "../partials/layout.njk" %}
+{% from "govuk/components/panel/macro.njk" import govukPanel %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+
+{% set pageTitle = applicationName + " - " + title %}
+{% set firstName = prisoner.firstName | convertToTitleCase %}
+
+{% block beforeContent %}{% endblock %}
+
+{% block heading %}
+  {% include "../partials/compactPrisonerBanner.njk" %}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% call govukPanel({
+        titleText: "Interim rating confirmed",
+        classes: "interim-rating-confirmed-panel"
+      }) %}
+        {{ firstName }} is rated High risk – general (interim)
+      {% endcall %}
+
+      {{ govukInsetText({
+        text: "The interim rating will apply until the CSRA review is completed."
+      }) }}
+
+      <h2 class="govuk-heading-m">What to do next</h2>
+      <p class="govuk-body govuk-!-margin-bottom-6">The prisoner's risk should be reviewed by the multidisciplinary team. You can then record the outcome of the review and any change to the prisoner's cell sharing risk.</p>
+      {{ govukButton({
+        text: "Finish",
+        href: finishLink,
+        attributes: { "data-qa": "finish-button" }
+      }) }}
+    </div>
+  </div>
+{% endblock %}

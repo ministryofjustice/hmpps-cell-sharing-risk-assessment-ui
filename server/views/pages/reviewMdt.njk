@@ -1,0 +1,31 @@
+{% extends "../partials/layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+
+{% set pageTitle = applicationName + " - " + title %}
+{% set headingColumnWidth = "two-thirds" %}
+{% set headingBannerFullWidth = true %}
+
+{% block headingBanner %}
+  {% include "../partials/compactPrisonerBanner.njk" %}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <form method="post" action>
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}">
+        {{ govukRadios({
+          id: "mdtReviewed",
+          name: "mdtReviewed",
+          fieldset: { legend: { text: title, classes: "govuk-visually-hidden" } },
+          items: [{ text: "Yes", value: "YES" }, { text: "No", value: "NO" }],
+          value: answer,
+          errorMessage: validationErrors.mdtReviewed
+        }) }}
+        {{ govukButton({ text: "Continue" }) }}
+      </form>
+      <p class="govuk-body"><a class="govuk-link" href="{{ cancelLink }}">Cancel</a></p>
+    </div>
+  </div>
+{% endblock %}
