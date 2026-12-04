@@ -112,7 +112,7 @@
 
       <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
 
-      {% set assessmentInProgress = csra.inProgress and csra.inProgress.type == "CSRA_INITIAL_REVIEW" %}
+      {% set assessmentInProgress = csra.inProgress and csra.inProgress.type == "CSRA_INITIAL_ASSESSMENT" %}
       {% set reviewInProgress = csra.inProgress and csra.inProgress.type == "CSRA_REVIEW" %}
 
       {% if canAccess('edit_assessment') and not reviewInProgress %}
