@@ -2,7 +2,7 @@ import { type RequestHandler } from 'express'
 
 import type { Services } from '../services'
 import { populateUserDisplayNames } from '../utils/populateUserDisplayNames'
-import { clearInterimJourney } from './reviewInterimJourney'
+import { clearInterimJourney, journeySessionKey } from './reviewInterimJourney'
 
 type Dependencies = Pick<Services, 'csraService' | 'manageUsersService'>
 
@@ -18,6 +18,10 @@ export default class PrisonerCsraController {
     clearInterimJourney(req, prisonerNumber)
 
     const csra = await csraService.getCurrentRating(username, prisonerNumber)
+    // Cancelling out of a saved review's MDT or interim pages discards what was entered there.
+    if (csra.inProgress?.type === 'CSRA_REVIEW') {
+      clearInterimJourney(req, journeySessionKey(prisonerNumber, csra.inProgress.reviewId))
+    }
 
     if (csra.inProgress) {
       await populateUserDisplayNames(res.locals, manageUsersService, res.locals.user.username, [
