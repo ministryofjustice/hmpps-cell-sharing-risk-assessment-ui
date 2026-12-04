@@ -64,7 +64,7 @@ describe('PrisonerCsraController', () => {
       stages: [],
       inProgress: {
         reviewId: 'review-123',
-        type: 'CSRA_INITIAL_REVIEW',
+        type: 'CSRA_INITIAL_ASSESSMENT',
         startedBy: 'JBLOGGS',
         startedAt: '2026-08-01T09:00:00',
       },

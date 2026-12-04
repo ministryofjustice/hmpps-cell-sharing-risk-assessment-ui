@@ -155,7 +155,7 @@ test.describe('Prisoner CSRA', () => {
       provisionalRating: null,
       inProgress: {
         reviewId: 'assessment-123',
-        type: 'CSRA_INITIAL_REVIEW',
+        type: 'CSRA_INITIAL_ASSESSMENT',
         startedBy: 'AUSER_GEN',
         startedAt: '2026-08-06T09:15:00',
       },
@@ -173,7 +173,7 @@ test.describe('Prisoner CSRA', () => {
       provisionalRating: 'HIGH_GENERAL',
       provisional: true,
       ratingStage: 'PROVISIONAL',
-      inProgress: { reviewId: 'assessment-123', type: 'CSRA_INITIAL_REVIEW' },
+      inProgress: { reviewId: 'assessment-123', type: 'CSRA_INITIAL_ASSESSMENT' },
     })
 
     await expect(prisonerCsraPage.assessmentSection).toContainText('A provisional rating has been entered')
@@ -189,7 +189,7 @@ test.describe('Prisoner CSRA', () => {
       provisionalRating: 'HIGH_SPECIFIC',
       provisional: true,
       ratingStage: 'PROVISIONAL',
-      inProgress: { reviewId: 'assessment-123', type: 'CSRA_INITIAL_REVIEW' },
+      inProgress: { reviewId: 'assessment-123', type: 'CSRA_INITIAL_ASSESSMENT' },
     })
 
     await expect(prisonerCsraPage.assessmentSection.getByRole('link', { name: 'Continue assessment' })).toBeVisible()
