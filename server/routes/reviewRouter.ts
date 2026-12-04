@@ -9,6 +9,7 @@ import { showMdtQuestion, showMdtReviewed, submitMdtQuestion } from '../controll
 import showInterimRating from '../controllers/reviewInterimRatingController'
 import reviewInterimConfirmController from '../controllers/reviewInterimConfirmController'
 import showInterimConfirmed from '../controllers/reviewInterimConfirmedController'
+import ReviewConfirmRatingController from '../controllers/reviewConfirmRatingController'
 
 export default function reviewRouter(
   services: Pick<
@@ -27,9 +28,9 @@ export default function reviewRouter(
 
   const review = reviewQuestionController(services)
   const selectRating = reviewSelectRatingController(services)
+  const confirmRating = new ReviewConfirmRatingController(services).requestHandler()
   router.get('/:reviewId/select-rating', selectRating)
   router.post('/:reviewId/select-rating', selectRating)
-  router.get('/:reviewId/confirm-rating/:rating', selectRating)
 
   const mdtQuestionGuard = interimJourneyGuard(services)
   router.get('/multidisciplinary-team-review', mdtQuestionGuard, showMdtQuestion)
@@ -42,6 +43,8 @@ export default function reviewRouter(
   router.post('/confirm-interim-rating', confirmInterimGuard, confirmInterim.submit)
   router.get('/interim-rating-confirmed', showInterimConfirmed)
 
+  router.get('/:reviewId/confirm-rating/:rating', confirmRating)
+  router.post('/:reviewId/confirm-rating/:rating', confirmRating)
   reviewSteps.forEach(({ path, persistence }) => {
     const handler = review.question(path)
     if (persistence !== 'update' && path !== 'multidisciplinary-team-review') {

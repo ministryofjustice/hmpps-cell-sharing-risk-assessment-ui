@@ -3,6 +3,7 @@
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
 {% from "govuk/components/textarea/macro.njk" import govukTextarea %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "moj/components/date-picker/macro.njk" import mojDatePicker -%}
 {% from "moj/components/ticket-panel/macro.njk" import mojTicketPanel %}
 
@@ -80,17 +81,18 @@
             }) }}
           {% endif %}
 
+          {% set commentField = "reviewComment" if isReview else "assessmentComment" %}
           {{ govukTextarea({
-            name: "assessmentComment",
+            name: commentField,
             label: {
-              text: "Assessment comment",
+              text: "Review comment" if isReview else "Assessment comment",
               classes: 'govuk-fieldset__legend--m'
             },
             hint: {
-              text: 'Briefly explain the outcome of the assessment including any risks related to the prisoner sharing a cell.'
+              text: 'Briefly explain the outcome of the review including any risks related to the prisoner sharing a cell.' if isReview else 'Briefly explain the outcome of the assessment including any risks related to the prisoner sharing a cell.'
             },
-            value: values.assessmentComment,
-            errorMessage: validationErrors.assessmentComment,
+            value: values[commentField],
+            errorMessage: validationErrors[commentField],
             attributes: {
               rows: 5
             }
@@ -113,8 +115,25 @@
             }) }}
           {% endif %}
 
+          {% if isReview %}
+            {{ govukInput({
+              id: "mdtChairName",
+              name: "mdtChairName",
+              label: {
+                text: "Name of multidisciplinary meeting chair",
+                classes: "govuk-fieldset__legend--m"
+              },
+              hint: {
+                text: "Enter the name of the person who chaired the multidisciplinary meeting."
+              },
+              value: values.mdtChairName,
+              errorMessage: validationErrors.mdtChairName
+            }) }}
+          {% endif %}
+
           {{ govukButton({
-            text: "Confirm rating"
+            text: "Confirm rating",
+            preventDoubleClick: true
           }) }}
 
         </form>

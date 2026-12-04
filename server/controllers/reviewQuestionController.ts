@@ -147,14 +147,9 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
         }
         if (persistence === 'create') delete req.session.reviewReasons?.[sessionKey]
         const next = findNextAvailableStep(updated, steps, index)
-        const shouldContinue = persistence === 'update' || !savedAnswers
-        if (persistence === 'create' && updated.reviewReason === 'SHORT_TERM_HIGH_RISK_REVIEW') {
-          res.redirect(appendReferrers(`${targetBase}/select-rating`, refs))
-          return
-        }
         res.redirect(
           appendReferrers(
-            shouldContinue && next ? `${targetBase}/${reviewSteps[next.stepId].path}` : prisonerUrl,
+            next ? `${targetBase}/${reviewSteps[next.stepId].path}` : `${targetBase}/select-rating`,
             refs,
           ),
         )

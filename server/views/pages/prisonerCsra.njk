@@ -34,7 +34,7 @@
       {% else %}
 
         <div class="csra-rating-panel govuk-!-margin-bottom-4 {{ currentRating | csraRatingPanelClass }}" data-qa="csra-rating-panel">
-          <span class="govuk-caption-m">{{ "Provisional assessment" if csra.provisional else "Assessment" }}</span>
+          <span class="govuk-caption-m">{{ "Review" if csra.assessmentType == "REVIEW" else ("Provisional assessment" if csra.provisional else "Assessment") }}</span>
           <h2 class="csra-rating-panel__title">
             {{ currentRating | csraRatingLabel(csra.ratingStage) or (csra.status | csraStatusLabel) }}
           </h2>
@@ -70,7 +70,7 @@
 
           {% if csra.assessmentComment %}
             <p id="csra-assessment-comment" class="govuk-body csra-comment">
-              Assessment comment: {{ csra.assessmentComment }}
+              {{ "Review comment" if csra.assessmentType == "REVIEW" else "Assessment comment" }}: {{ csra.assessmentComment }}
             </p>
           {% endif %}
 
@@ -82,8 +82,10 @@
 
           {% if csra.finalDate or csra.provisionalDate %}
             <p class="govuk-body csra-secondary-text govuk-!-margin-bottom-3">
-              Assessed at {{ csra.prisonName }} on
-              {% if csra.provisionalDate %}
+              {{ "Reviewed" if csra.assessmentType == "REVIEW" else "Assessed" }} at {{ csra.prisonName }} on
+              {% if csra.assessmentType == "REVIEW" %}
+                {{ (csra.finalDate or csra.provisionalDate) | formatDate }}.
+              {% elif csra.provisionalDate %}
                 {{ csra.provisionalDate | formatDate }}{{ ' and ' ~ csra.finalDate | formatDate if csra.finalDate else '' }}.
               {% else %}
                 {{ csra.finalDate | formatDate or 'unknown date' }}.

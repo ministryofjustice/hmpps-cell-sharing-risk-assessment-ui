@@ -443,6 +443,30 @@ export interface CsraReviewAnswers extends BaseAnswersObject {
   healthcareIncreasedRiskDetail?: string | null
   otherHighRiskIndicators?: boolean | null
   otherHighRiskIndicatorsDetail?: string | null
+  mdtReviewed?: boolean | null
+  secureHospitalInpatient?: boolean | null
+  secureHospitalInpatientDetail?: string | null
+  personalityDisorder?: boolean | null
+  personalityDisorderDetail?: string | null
+  wantsToHarmOrKill?: boolean | null
+  wantsToHarmOrKillDetail?: string | null
+  strangeOrUnusualBehaviour?: boolean | null
+  strangeOrUnusualBehaviourDetail?: string | null
+  clinicalParanoidBehaviour?: boolean | null
+  clinicalParanoidBehaviourDetail?: string | null
+  frequentCellChangeRequests?: boolean | null
+  frequentCellChangeRequestsDetail?: string | null
+}
+
+export type CsraReviewStageRequest = Omit<CsraReviewAnswers, 'reviewReason'> & {
+  reviewReason: CsraReviewReason
+  rating: 'HIGH_GENERAL' | 'HIGH_SPECIFIC' | 'STANDARD'
+  prisonId: string
+  reviewComment: string
+  mdtChairName: string
+  nextReviewDate?: string
+  riskTo: CsraRiskToDetail[]
+  vulnerabilities: CsraVulnerabilityDetail[]
 }
 
 export type CsraReviewInterimStageRequest = Record<string, unknown> & {

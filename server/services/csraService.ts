@@ -150,6 +150,15 @@ export default class CsraService {
     return this.csraApiClient.getReviewForEditing(username, { prisonerNumber, reviewId })
   }
 
+  submitFinalReview(
+    username: string,
+    prisonerNumber: string,
+    reviewId: string,
+    rating: Parameters<CsraApiClient['submitFinalReview']>[2],
+  ): Promise<CsraDetailedRating> {
+    return this.csraApiClient.submitFinalReview(username, { prisonerNumber, reviewId }, rating)
+  }
+
   updateReviewAnswers(
     username: string,
     prisonerNumber: string,
