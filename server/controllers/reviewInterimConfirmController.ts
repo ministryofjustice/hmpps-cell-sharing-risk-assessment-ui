@@ -5,7 +5,13 @@ import required from '../lib/transactionFlow/validations/required'
 import validDate from '../lib/transactionFlow/validations/validDate'
 import futureDate from '../lib/transactionFlow/validations/futureDate'
 import { parseUkDate } from '../utils/utils'
-import { getInterimAnswers, getReviewReason, journeyLinks, saveInterimAnswers } from './reviewInterimJourney'
+import {
+  getInterimAnswers,
+  journeyLinks,
+  reviewIdParam,
+  saveInterimAnswers,
+  sessionKeyFor,
+} from './reviewInterimJourney'
 
 type FormValues = { interimRatingReason: string; nextReviewDate: string }
 type ValidationErrors = Partial<Record<keyof FormValues, { text: string }>>
@@ -50,27 +56,32 @@ function render(req: Request, res: Response, values: FormValues, validationError
 export default function reviewInterimConfirmController({ csraService }: Pick<Services, 'csraService'>) {
   // Reuses a review started by an earlier attempt, so retrying after a failed submission doesn't start another.
   const startReviewIfNeeded = async (req: Request, res: Response, prisonId: string) => {
+    const savedReviewId = reviewIdParam(req)
+    if (savedReviewId) return savedReviewId
+
     const { prisonerNumber } = res.locals.prisoner
-    const { reviewId } = getInterimAnswers(req, prisonerNumber)
+    const key = sessionKeyFor(req, res)
+    const { reviewId } = getInterimAnswers(req, key)
     if (reviewId) return reviewId
 
     const started = await csraService.startCsraReview(res.locals.user.username, prisonerNumber, prisonId)
-    saveInterimAnswers(req, prisonerNumber, { reviewId: started.reviewId })
+    saveInterimAnswers(req, key, { reviewId: started.reviewId })
     return started.reviewId
   }
 
   const show = (req: Request, res: Response) => {
-    const { interimRatingReason = '', nextReviewDate = '' } = getInterimAnswers(req, res.locals.prisoner.prisonerNumber)
+    const { interimRatingReason = '', nextReviewDate = '' } = getInterimAnswers(req, sessionKeyFor(req, res))
     render(req, res, { interimRatingReason, nextReviewDate })
   }
 
   const submit = async (req: Request, res: Response) => {
     const { prisonerNumber } = res.locals.prisoner
+    const key = sessionKeyFor(req, res)
     const values: FormValues = {
       interimRatingReason: asString(req.body.interimRatingReason),
       nextReviewDate: asString(req.body.nextReviewDate),
     }
-    saveInterimAnswers(req, prisonerNumber, values)
+    saveInterimAnswers(req, key, values)
 
     const validationErrors = validate(values)
     if (validationErrors) {
@@ -86,11 +97,11 @@ export default function reviewInterimConfirmController({ csraService }: Pick<Ser
       rating: 'HIGH_GENERAL',
       prisonId,
       reviewComment: values.interimRatingReason.trim(),
-      reviewReason: getReviewReason(req, prisonerNumber),
+      reviewReason: res.locals.reviewReason,
       mdtReviewed: false,
       nextReviewDate: parseUkDate(values.nextReviewDate),
     })
-    saveInterimAnswers(req, prisonerNumber, { confirmed: true })
+    saveInterimAnswers(req, key, { reviewId, confirmed: true })
     res.redirect(journeyLinks(req, res).interimConfirmed)
   }
 

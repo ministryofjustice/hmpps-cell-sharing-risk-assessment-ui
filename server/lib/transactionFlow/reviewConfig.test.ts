@@ -15,10 +15,49 @@ describe('review flow config', () => {
       { path: 'scheduled-review', persistence: 'pending' },
       { path: 'multidisciplinary-team-review', persistence: 'pending' },
       { path: 'evidence', persistence: 'create' },
+      { path: 'murder-and-assisting-suicide', persistence: 'update' },
+      { path: 'sexual-assault', persistence: 'update' },
+      { path: 'repeated-violence', persistence: 'update' },
+      { path: 'prejudice', persistence: 'update' },
+      { path: 'healthcare', persistence: 'update' },
+      { path: 'special-hospital-or-secure-unit', persistence: 'update' },
+      { path: 'personality-disorder', persistence: 'update' },
+      { path: 'other-indicators', persistence: 'update' },
     ])
     expect(reviewSteps[0].step.questions).toEqual([reasonQuestion])
     expect(reviewSteps[3].step.questions[0]).toBeInstanceOf(ReviewEvidenceCheckbox)
     expect(evidenceSources.find(source => source.value === 'DPS')?.text).toBe('DPS')
+  })
+
+  it('configures the eight new-information review question pages and their evidence details', () => {
+    const steps = reviewSteps.slice(4)
+    expect(steps.map(({ step }) => step.questions.map(question => question.question))).toEqual([
+      [
+        'Is there any evidence of murder, manslaughter or a life-threatening assault on another prisoner while in custody?',
+        'Is there any evidence of assisting a suicide while in custody?',
+      ],
+      ['Is there evidence of sexual assault of a same sex victim?'],
+      ['Is there evidence of repeated violence in custody?'],
+      ['Is there evidence of racial, homophobic or other offending motivated by prejudice?'],
+      ['Is there new information from a healthcare assessment that indicates a change in cell sharing risk?'],
+      ['Was the prisoner previously an in-patient at a special hospital or secure unit?'],
+      ['Has the prisoner been diagnosed with a personality disorder?'],
+      ['Are there any other indicators to suggest the prisoner is high risk?'],
+    ])
+
+    const murderQuestion = steps[0].step.questions[0]
+    expect(murderQuestion.validations()[0](undefined)).toContain('Select yes if')
+    expect(
+      murderQuestion.mutateAssessmentAnswers(
+        {
+          reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION',
+          evidenceSources: [],
+          offenceMurderManslaughter: true,
+          offenceMurderManslaughterDetail: 'Existing details',
+        },
+        { offenceMurderManslaughter: 'NO' },
+      ),
+    ).toMatchObject({ offenceMurderManslaughter: false, offenceMurderManslaughterDetail: null })
   })
 
   it('uses the review reason API values', () => {

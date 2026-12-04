@@ -1,10 +1,10 @@
 import { Request, Response } from 'express'
-import { getInterimAnswers, journeyLinks } from './reviewInterimJourney'
+import { getInterimAnswers, journeyLinks, sessionKeyFor } from './reviewInterimJourney'
 
 export default function showInterimConfirmed(req: Request, res: Response) {
   const { prisoner } = res.locals
   const links = journeyLinks(req, res)
-  const { reviewId, confirmed } = getInterimAnswers(req, prisoner.prisonerNumber)
+  const { reviewId, confirmed } = getInterimAnswers(req, sessionKeyFor(req, res))
 
   if (!reviewId || !confirmed) {
     res.redirect(links.confirmInterim)
