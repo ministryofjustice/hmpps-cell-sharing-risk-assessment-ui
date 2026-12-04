@@ -238,7 +238,6 @@ test('disables Confirm rating after the first click', async ({ page }) => {
   await page.getByRole('button', { name: 'Confirm rating', exact: true }).dblclick()
   await expect(page).toHaveURL(overview)
   expect(await submissions()).toHaveLength(1)
-  await page.goto(overview)
   await expect(page.locator('.govuk-notification-banner--success')).toBeVisible()
   await page.reload()
   await expect(page.locator('.govuk-notification-banner--success')).toHaveCount(0)
