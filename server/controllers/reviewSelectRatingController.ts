@@ -3,6 +3,11 @@ import { Conflict, NotFound } from 'http-errors'
 import type { Services } from '../services'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 import { currentAnswers } from './reviewQuestionController'
+import {
+  isReadyToCheckAnswers,
+  mandatoryHighGeneralAnswers,
+  reviewCompletionPath,
+} from '../lib/transactionFlow/reviewConfig'
 
 type Dependencies = Pick<Services, 'csraService'>
 type Rating = 'HIGH_GENERAL' | 'HIGH_SPECIFIC' | 'STANDARD'
@@ -28,10 +33,18 @@ export default function reviewSelectRatingController({ csraService }: Dependenci
       res.redirect(evidenceLink)
       return
     }
+    const checkAnswersLink = appendReferrers(`${base}/check-answers`, refs)
+    const checksAnswers = reviewCompletionPath(answers) === 'check-answers'
+    if (checksAnswers && !isReadyToCheckAnswers(answers)) {
+      res.redirect(checkAnswersLink)
+      return
+    }
+    const mandatoryHighGeneral = mandatoryHighGeneralAnswers(answers).length > 0
+    const allowedRatings: Rating[] = mandatoryHighGeneral ? ['HIGH_GENERAL'] : ratings
 
     const sessionKey = `${prisonerNumber}:${reviewId}`
     const submitted = req.body?.selectedRating
-    if (req.method === 'POST' && isRating(submitted)) {
+    if (req.method === 'POST' && isRating(submitted) && allowedRatings.includes(submitted)) {
       req.session.reviewSelectedRatings = { ...req.session.reviewSelectedRatings, [sessionKey]: submitted }
       res.redirect(appendReferrers(`${base}/confirm-rating/${submitted}`, refs))
       return
@@ -41,10 +54,13 @@ export default function reviewSelectRatingController({ csraService }: Dependenci
     const csra = await csraService.getCurrentRating(res.locals.user.username, prisonerNumber)
     res.render('pages/csraSelectRating', {
       isReview: true,
+      isShortTermReview: answers.reviewReason === 'SHORT_TERM_HIGH_RISK_REVIEW',
+      isHighGeneral: mandatoryHighGeneral,
+      assessmentAnswers: answers,
       csra,
       selectedRating,
       validationErrors,
-      backLink: evidenceLink,
+      backLink: checksAnswers ? checkAnswersLink : evidenceLink,
       cancelLink,
       referrers: refs,
     })

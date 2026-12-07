@@ -12,6 +12,7 @@ import { findNextAvailableStep, findPreviousStep } from '../lib/transactionFlow/
 import type { Services } from '../services'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 import { clearInterimJourney, currentAnswers, getInterimAnswers, getMdtAnswer } from './reviewInterimJourney'
+import { RETURN_TO_CHECK_ANSWERS } from './reviewCheckAnswersController'
 
 export { currentAnswers }
 
@@ -165,6 +166,9 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
       backLink = savedAnswers ? base : prisonerUrl
     } else if (previousPath && !(review && previousPath === reasonStep.path)) {
       backLink = `${base}/${previousPath}`
+    }
+    if (review && persistence !== 'stage-reason' && req.query.returnTo === RETURN_TO_CHECK_ANSWERS) {
+      backLink = `${base}/check-answers`
     }
     res.render('pages/reviewQuestion', {
       title: step.title ?? 'Review questions',

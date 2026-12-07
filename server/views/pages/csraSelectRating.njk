@@ -60,7 +60,7 @@
                 This is because there is evidence of a clear high risk indicator:
               </p>
 
-              <ul class="govuk-!-margin-bottom-7">
+              <ul class="govuk-list govuk-list--bullet govuk-!-margin-bottom-7">
                 {% if assessmentAnswers.offenceMurderManslaughter %}
                   <li>murder, manslaughter or life-threatening assault in custody</li>
                 {% endif %}
@@ -159,7 +159,7 @@
               errorMessage: validationErrors.selectedRating if validationErrors
             }) }}
 
-            {% if isReview %}
+            {% if isShortTermReview %}
               <p>The prisoner's risk rating should only be reduced from high to standard with clear evidence and multidisciplinary team agreement.</p>
             {% endif %}
             {{ govukButton({

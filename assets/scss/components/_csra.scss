@@ -375,6 +375,24 @@
   }
 }
 
+.csra-review-summary {
+  margin-top: govuk-spacing(2);
+
+  @media(min-width: 40.0625em) {
+    // Border-box puts each cell's padding inside its width, so every list adds up to exactly 100% whether or not
+    // it has a Change column, and the keys line up.
+    .govuk-summary-list__key, .govuk-summary-list__value {
+      box-sizing: border-box;
+      width: 40%;
+    }
+
+    // A list with no Change links has no actions column, so the value takes its share to keep the key at 40%.
+    .govuk-summary-list__row:not(.govuk-summary-list__row--no-actions) > .govuk-summary-list__value:last-child {
+      width: 60%;
+    }
+  }
+}
+
 .interim-rating-confirmed-panel {
   padding: 35px 80px;
 }
