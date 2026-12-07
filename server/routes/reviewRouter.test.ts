@@ -349,7 +349,7 @@ describe('review journey', () => {
   )
 
   it.each([
-    ['SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW', 'scheduled-review'],
+    ['SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW', 'evidence'],
     ['SHORT_TERM_HIGH_RISK_REVIEW', 'evidence'],
     ['NEW_OR_ADDITIONAL_INFORMATION', 'multidisciplinary-team-review'],
     ['RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', 'multidisciplinary-team-review'],
@@ -366,11 +366,94 @@ describe('review journey', () => {
       expect(page.text).toContain('Which evidence sources contain supporting information?')
     } else if (next === 'multidisciplinary-team-review') {
       expect(page.text).toContain('Has a multidisciplinary team reviewed the prisoner&#39;s cell sharing risk?')
-    } else {
-      expect(page.text).toContain('The questions for this review are not yet available')
     }
     expect(page.text).toContain(`href="${base}/reason"`)
     expect(page.text).toContain('href="/prisoner/A1234BC"')
+    expect(csraService.startCsraReview).not.toHaveBeenCalled()
+    expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
+  })
+
+  it('creates a scheduled review after saving evidence and progresses through all review questions', async () => {
+    const agent = request.agent(app())
+    await agent
+      .post(`${base}/reason`)
+      .type('form')
+      .send({ reviewReason: 'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW' })
+      .expect(302)
+      .expect('Location', `${base}/evidence`)
+    const answers: CsraReviewAnswers = {
+      reviewReason: 'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW',
+      evidenceSources: [{ source: 'PNC' }],
+    }
+    csraService.getReviewForEditing.mockResolvedValue({
+      ...review,
+      stages: [{ stage: 'FINAL', version: 3, answers }],
+    })
+    await agent
+      .post(`${base}/evidence?referrer=reviews-in-progress`)
+      .type('form')
+      .send({ evidenceSources: 'PNC' })
+      .expect(302)
+      .expect('Location', `${base}/review-123/murder-and-assisting-suicide?referrer=reviews-in-progress`)
+    expect(csraService.startCsraReview).toHaveBeenCalledWith(user.username, 'A1234BC', 'LEI', answers)
+    const page = await agent
+      .get(`${base}/review-123/murder-and-assisting-suicide?referrer=reviews-in-progress`)
+      .expect(200)
+    expect(page.text).toContain('Is there any evidence of assisting a suicide while in custody?')
+    expect(page.text).not.toContain('The questions for this review are not yet available.')
+    expect(page.text).toContain(`href="${base}/review-123/evidence?referrer=reviews-in-progress"`)
+    expect(page.text).toContain('href="/prisoner/A1234BC?referrer=reviews-in-progress"')
+    const evidence = await agent.get(`${base}/review-123/evidence`).expect(200)
+    expect(evidence.text).toMatch(/value="PNC"[^>]*checked/)
+    await agent
+      .post(`${base}/review-123/evidence`)
+      .type('form')
+      .send({ evidenceSources: 'PNC', version: '3' })
+      .expect(302)
+      .expect('Location', `${base}/review-123/murder-and-assisting-suicide`)
+    expect(csraService.updateReviewAnswers).toHaveBeenCalledWith(
+      user.username,
+      'A1234BC',
+      'review-123',
+      'LEI',
+      3,
+      answers,
+    )
+
+    const questionPages = [
+      [
+        'murder-and-assisting-suicide',
+        { offenceMurderManslaughter: 'NO', offenceAssistingSuicide: 'NO' },
+        'sexual-assault',
+      ],
+      ['sexual-assault', { offenceSexualAssault: 'NO' }, 'repeated-violence'],
+      ['repeated-violence', { offenceRepeatedViolence: 'NO' }, 'prejudice'],
+      ['prejudice', { offencePrejudiceMotivated: 'NO' }, 'healthcare'],
+      ['healthcare', { healthcareIncreasedRisk: 'NO' }, 'special-hospital-or-secure-unit'],
+      ['special-hospital-or-secure-unit', { secureHospitalInpatient: 'NO' }, 'personality-disorder'],
+      ['personality-disorder', { personalityDisorder: 'NO' }, 'other-indicators'],
+      ['other-indicators', { otherHighRiskIndicators: 'NO' }, 'select-rating'],
+    ] as const
+    let previous = 'evidence'
+    /* eslint-disable no-await-in-loop -- Follow the question journey in page order. */
+    for (const [path, values, next] of questionPages) {
+      const question = await agent.get(`${base}/review-123/${path}`).expect(200)
+      expect(question.text).toContain(`href="${base}/review-123/${previous}"`)
+      await agent
+        .post(`${base}/review-123/${path}`)
+        .type('form')
+        .send({ ...values, version: '3' })
+        .expect(302)
+        .expect('Location', `${base}/review-123/${next}`)
+      previous = path
+    }
+    /* eslint-enable no-await-in-loop */
+    expect(csraService.updateReviewAnswers).toHaveBeenCalledTimes(9)
+  })
+
+  it('does not expose offences for other review reasons or the removed scheduled-review page', async () => {
+    await request(app()).get(`${base}/review-123/offences`).expect(404)
+    await request(app()).get(`${base}/review-123/scheduled-review`).expect(404)
     expect(csraService.startCsraReview).not.toHaveBeenCalled()
     expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
   })
