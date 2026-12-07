@@ -15,6 +15,7 @@ import showInterimRating from '../controllers/reviewInterimRatingController'
 import reviewInterimConfirmController from '../controllers/reviewInterimConfirmController'
 import showInterimConfirmed from '../controllers/reviewInterimConfirmedController'
 import ReviewConfirmRatingController from '../controllers/reviewConfirmRatingController'
+import reviewCheckAnswersController from '../controllers/reviewCheckAnswersController'
 
 export default function reviewRouter(
   services: Pick<
@@ -36,6 +37,7 @@ export default function reviewRouter(
   const confirmRating = new ReviewConfirmRatingController(services).requestHandler()
   router.get('/:reviewId/select-rating', selectRating)
   router.post('/:reviewId/select-rating', selectRating)
+  router.get('/:reviewId/check-answers', reviewCheckAnswersController(services))
 
   const mdtQuestionGuard = interimJourneyGuard(services)
   router.get('/multidisciplinary-team-review', mdtQuestionGuard, showMdtQuestion)

@@ -12,6 +12,11 @@ import { capFirst, csraRatingLabel, parseUkDate } from '../utils/utils'
 import FormController from './formController'
 import { currentAnswers } from './reviewQuestionController'
 import {
+  isReadyToCheckAnswers,
+  mandatoryHighGeneralAnswers,
+  reviewCompletionPath,
+} from '../lib/transactionFlow/reviewConfig'
+import {
   confirmRatingValidators,
   populateRatingCategories,
   ratingCategoryFields,
@@ -56,11 +61,20 @@ export default class ReviewConfirmRatingController extends FormController<Params
       res.redirect(locals.cancelLink)
       return false
     }
+    // The answers may have changed since the rating was selected, for example from check answers.
+    const selectRatingLink = appendReferrers(`/prisoner/${prisonerNumber}/review/${reviewId}/select-rating`, refs)
+    if (
+      (reviewCompletionPath(answers) === 'check-answers' && !isReadyToCheckAnswers(answers)) ||
+      (mandatoryHighGeneralAnswers(answers).length > 0 && rating !== 'HIGH_GENERAL')
+    ) {
+      res.redirect(selectRatingLink)
+      return false
+    }
     locals.review = review
     locals.isReview = true
     locals.submitType = 'FINAL'
     locals.referrers = refs
-    locals.backLink = appendReferrers(`/prisoner/${prisonerNumber}/review/${reviewId}/select-rating`, refs)
+    locals.backLink = selectRatingLink
     locals.fieldOrder = this.getFieldsToValidate(req)
     if (rating === 'HIGH_SPECIFIC') populateRatingCategories(res)
     return true

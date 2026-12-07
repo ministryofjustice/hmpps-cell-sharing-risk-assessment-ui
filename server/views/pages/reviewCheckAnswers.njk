@@ -1,0 +1,30 @@
+{% extends "../partials/layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+
+{% set pageTitle = applicationName + " - " + title %}
+{% set headingBannerFullWidth = true %}
+
+{% block headingBanner %}
+  {% include "../partials/compactPrisonerBanner.njk" %}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row govuk-!-margin-top-5 csra-review-summary">
+    <div class="govuk-grid-column-two-thirds">
+      <h2 class="govuk-heading-m">Review reason</h2>
+      {{ govukSummaryList({ rows: reasonRows, classes: "csra-review-reason", attributes: { "data-qa": "review-reason" } }) }}
+
+      <h2 class="govuk-heading-m">Evidence sources containing supporting information</h2>
+      {{ govukSummaryList({ rows: evidenceRows, attributes: { "data-qa": "evidence-sources" } }) }}
+
+      {% if questionRows.length %}
+        <h2 class="govuk-heading-m">Review questions</h2>
+        {{ govukSummaryList({ rows: questionRows, attributes: { "data-qa": "review-questions" } }) }}
+      {% endif %}
+
+      {{ govukButton({ text: "Continue", href: continueLink, attributes: { "data-qa": "continue-button" } }) }}
+      <p class="govuk-body"><a class="govuk-link" href="{{ cancelLink }}">Cancel</a></p>
+    </div>
+  </div>
+{% endblock %}

@@ -297,3 +297,54 @@ export const reviewSteps: ReviewStep[] = [
     step: reviewQuestionStep([reviewQuestions.otherHighRiskIndicators]),
   },
 ]
+
+/** The pages from evidence sources on that this review asks but has not fully answered. */
+export const unansweredReviewSteps = (answers: CsraReviewAnswers) =>
+  reviewSteps.filter(
+    ({ persistence, step }) =>
+      (persistence === 'create' || persistence === 'update') && !step.removeIf(answers) && !step.isAnswered(answers),
+  )
+
+/** Whether the review shows check answers, and every page it asks has been answered. */
+export const isReadyToCheckAnswers = (answers: CsraReviewAnswers) =>
+  reviewCompletionPath(answers) === 'check-answers' && unansweredReviewSteps(answers).length === 0
+
+export type ReviewQuestionAnswer = {
+  path: string
+  question: string
+  answer: boolean | null | undefined
+  detail: string | null | undefined
+}
+
+/** Every Yes/No question this review asks, in journey order, with the page it is asked on. */
+export const reviewQuestionAnswers = (answers: CsraReviewAnswers): ReviewQuestionAnswer[] =>
+  reviewSteps
+    .filter(({ persistence, step }) => persistence === 'update' && !step.removeIf(answers))
+    .flatMap(({ path, step }) =>
+      step.questions
+        .filter(
+          (question): question is YesNoWithDetailQuestion<CsraReviewAnswers> =>
+            question instanceof YesNoWithDetailQuestion,
+        )
+        .map(question => ({
+          path,
+          question: question.question,
+          answer: answers[question.id] as boolean | null | undefined,
+          detail: answers[question.detailField] as string | null | undefined,
+        })),
+    )
+
+const mandatoryHighGeneralQuestions = [
+  'offenceMurderManslaughter',
+  'offenceAssistingSuicide',
+  'offenceSexualAssault',
+] as const
+
+/**
+ * The questions answered Yes that mean a new or additional information review (type 3) can only be rated high
+ * risk – general. Matches the API's rule, which applies to that review type only.
+ */
+export const mandatoryHighGeneralAnswers = (answers: CsraReviewAnswers) =>
+  answers.reviewReason === 'NEW_OR_ADDITIONAL_INFORMATION'
+    ? mandatoryHighGeneralQuestions.filter(field => answers[field] === true)
+    : []

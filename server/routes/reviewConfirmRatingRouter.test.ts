@@ -222,12 +222,72 @@ describe('review rating confirmation', () => {
       ] as CsraReviewReason[]
     ).flatMap(reviewReason => ['STANDARD', 'HIGH_GENERAL', 'HIGH_SPECIFIC'].map(rating => ({ reviewReason, rating }))),
   )('preserves saved answers for $reviewReason when confirming $rating', async ({ reviewReason, rating }) => {
-    const answers = { ...review.stages[0].answers, reviewReason, mdtReviewed: true, personalityDisorder: false }
+    const newInformationAnswers =
+      reviewReason === 'NEW_OR_ADDITIONAL_INFORMATION'
+        ? {
+            offenceMurderManslaughter: false,
+            offenceAssistingSuicide: false,
+            offenceSexualAssault: false,
+            offenceRepeatedViolence: false,
+            offencePrejudiceMotivated: false,
+            healthcareIncreasedRisk: false,
+            secureHospitalInpatient: false,
+            otherHighRiskIndicators: false,
+          }
+        : {}
+    const answers = {
+      ...review.stages[0].answers,
+      ...newInformationAnswers,
+      reviewReason,
+      mdtReviewed: true,
+      personalityDisorder: false,
+    }
     csraService.getReviewForEditing.mockResolvedValue({ ...review, stages: [{ ...review.stages[0], answers }] })
     const agent = await agentFor(rating)
     await agent.get(`${base}/confirm-rating/${rating}`).expect(200)
     await agent.post(`${base}/confirm-rating/${rating}`).type('form').send(validValues).expect(302)
     expect(csraService.submitFinalReview.mock.calls[0][3]).toEqual(expect.objectContaining(answers))
+  })
+
+  describe('new or additional information review', () => {
+    const type3Answers = {
+      ...review.stages[0].answers,
+      reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION' as const,
+      mdtReviewed: true,
+      offenceMurderManslaughter: false,
+      offenceAssistingSuicide: false,
+      offenceSexualAssault: false,
+      offenceRepeatedViolence: false,
+      offencePrejudiceMotivated: false,
+      healthcareIncreasedRisk: false,
+      secureHospitalInpatient: false,
+      personalityDisorder: false,
+      otherHighRiskIndicators: false,
+    }
+    const withAnswers = (answers: object) =>
+      csraService.getReviewForEditing.mockResolvedValue({ ...review, stages: [{ ...review.stages[0], answers }] })
+
+    it('sends the user back to select a rating when an answer now makes high risk – general mandatory', async () => {
+      withAnswers(type3Answers)
+      const agent = await agentFor('STANDARD')
+      withAnswers({ ...type3Answers, offenceSexualAssault: true, offenceSexualAssaultDetail: 'Evidence' })
+      await agent.get(`${base}/confirm-rating/STANDARD`).expect(302).expect('Location', `${base}/select-rating`)
+      await agent
+        .post(`${base}/confirm-rating/STANDARD`)
+        .type('form')
+        .send(validValues)
+        .expect(302)
+        .expect('Location', `${base}/select-rating`)
+      expect(csraService.submitFinalReview).not.toHaveBeenCalled()
+    })
+
+    it('sends the user back when a question is no longer answered', async () => {
+      withAnswers(type3Answers)
+      const agent = await agentFor('STANDARD')
+      withAnswers({ ...type3Answers, personalityDisorder: null })
+      await agent.get(`${base}/confirm-rating/STANDARD`).expect(302).expect('Location', `${base}/select-rating`)
+      expect(csraService.submitFinalReview).not.toHaveBeenCalled()
+    })
   })
 
   it.each(['get', 'post'] as const)('redirects direct %s access without a selected rating', async method => {

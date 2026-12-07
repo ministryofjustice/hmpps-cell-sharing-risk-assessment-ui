@@ -1489,4 +1489,159 @@ describe('review journey', () => {
       })
     })
   })
+
+  describe('new or additional information check answers and rating', () => {
+    const saved = `${base}/review-123`
+    const type3Answers: CsraReviewAnswers = {
+      reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION',
+      mdtReviewed: true,
+      evidenceSources: [{ source: 'PNC' }, { source: 'OTHER', details: 'Wing <notes>' }, { source: 'DPS' }],
+      offenceMurderManslaughter: false,
+      offenceAssistingSuicide: false,
+      offenceSexualAssault: false,
+      offenceRepeatedViolence: true,
+      offenceRepeatedViolenceDetail: 'Three assaults',
+      offencePrejudiceMotivated: false,
+      healthcareIncreasedRisk: false,
+      secureHospitalInpatient: false,
+      personalityDisorder: false,
+      otherHighRiskIndicators: false,
+    }
+    const withAnswers = (answers: CsraReviewAnswers) =>
+      csraService.getReviewForEditing.mockResolvedValue({ ...review, stages: [{ ...review.stages[0], answers }] })
+    const rowValues = (html: string) =>
+      [...html.matchAll(/<dd class="govuk-summary-list__value">\s*([\s\S]*?)\s*<\/dd>/g)].map(match => match[1])
+
+    beforeEach(() => withAnswers(type3Answers))
+
+    it('shows every answer with links to change it', async () => {
+      const page = await request(app()).get(`${saved}/check-answers?referrer=reviews-in-progress`).expect(200)
+      const referrer = '?referrer=reviews-in-progress'
+      const changeQuery = '?returnTo=check-answers&amp;referrer=reviews-in-progress'
+      expect(page.text).toMatch(/<h1[^>]*>\s*Check answers before you confirm a CSRA rating\s*<\/h1>/)
+      expect(page.text).toContain(`href="${saved}/other-indicators${referrer}"`)
+
+      const reason = page.text.slice(
+        page.text.indexOf('data-qa="review-reason"'),
+        page.text.indexOf('data-qa="evidence-sources"'),
+      )
+      expect(rowValues(reason)).toEqual(['New or additional information'])
+      expect(reason).not.toContain('Change')
+
+      expect(rowValues(page.text)[1]).toBe('DPS<br>PNC<br>Other – Wing &lt;notes&gt;')
+      expect(page.text).toContain(`href="${saved}/evidence${changeQuery}"`)
+
+      const questionsStart = page.text.indexOf('data-qa="review-questions"')
+      const questions = page.text.slice(questionsStart, page.text.indexOf('</dl>', questionsStart))
+      expect(
+        [...questions.matchAll(/<dt class="govuk-summary-list__key">\s*([\s\S]*?)\s*<\/dt>/g)].map(m => m[1]),
+      ).toEqual([
+        'Is there any evidence of murder, manslaughter or a life-threatening assault on another prisoner while in custody?',
+        'Is there any evidence of assisting a suicide while in custody?',
+        'Is there evidence of sexual assault of a same sex victim?',
+        'Is there evidence of repeated violence in custody?',
+        'Is there evidence of racial, homophobic or other offending motivated by prejudice?',
+        'Is there new information from a healthcare assessment that indicates a change in cell sharing risk?',
+        'Was the prisoner previously an in-patient at a special hospital or secure unit?',
+        'Has the prisoner been diagnosed with a personality disorder?',
+        'Are there any other indicators to suggest the prisoner is high risk?',
+      ])
+      expect(rowValues(questions)).toEqual(['No', 'No', 'No', 'Yes – Three assaults', 'No', 'No', 'No', 'No', 'No'])
+      expect([...questions.matchAll(/href="([^"]+)"/g)].map(m => m[1])).toEqual(
+        [
+          'murder-and-assisting-suicide',
+          'murder-and-assisting-suicide',
+          'sexual-assault',
+          'repeated-violence',
+          'prejudice',
+          'healthcare',
+          'special-hospital-or-secure-unit',
+          'personality-disorder',
+          'other-indicators',
+        ].map(path => `${saved}/${path}${changeQuery}`),
+      )
+      expect(page.text).toContain(`href="${saved}/select-rating${referrer}"`)
+      expect(page.text).toContain(`href="/prisoner/A1234BC${referrer}"`)
+    })
+
+    it.each([
+      ['a question is unanswered', { ...type3Answers, personalityDisorder: null }],
+      ['a Yes has no details', { ...type3Answers, offenceRepeatedViolenceDetail: null }],
+      ['the MDT has not reviewed the risk', { ...type3Answers, mdtReviewed: false }],
+      ['the review does not check answers', { ...type3Answers, reviewReason: 'SHORT_TERM_HIGH_RISK_REVIEW' as const }],
+    ])('redirects to the overview when %s', async (_, answers) => {
+      withAnswers(answers)
+      await request(app()).get(`${saved}/check-answers`).expect(302).expect('Location', '/prisoner/A1234BC')
+    })
+
+    it('goes back to check answers from a changed page, and on through the questions once saved', async () => {
+      const agent = request.agent(app())
+      const page = await agent.get(`${saved}/murder-and-assisting-suicide?returnTo=check-answers`).expect(200)
+      expect(page.text).toContain(`href="${saved}/check-answers"`)
+      expect(page.text).toMatch(/value="NO"[^>]*checked/)
+      const evidence = await agent.get(`${saved}/evidence?returnTo=check-answers`).expect(200)
+      expect(evidence.text).toContain(`href="${saved}/check-answers"`)
+
+      await agent
+        .post(`${saved}/murder-and-assisting-suicide?returnTo=check-answers`)
+        .type('form')
+        .send({ version: '3', offenceMurderManslaughter: 'NO', offenceAssistingSuicide: 'NO' })
+        .expect(302)
+        .expect('Location', `${saved}/sexual-assault`)
+      const next = await agent.get(`${saved}/sexual-assault`).expect(200)
+      expect(next.text).toContain(`href="${saved}/murder-and-assisting-suicide"`)
+    })
+
+    it('offers all three ratings when no mandatory question is answered Yes', async () => {
+      const page = await request(app()).get(`${saved}/select-rating`).expect(200)
+      expect(page.text).toMatch(/<h1[^>]*>\s*Select a CSRA rating\s*<\/h1>/)
+      expect(page.text.match(/name="selectedRating" type="radio"/g)).toHaveLength(3)
+      expect(page.text).not.toContain('should only be reduced from high to standard')
+      expect(page.text).toContain(`href="${saved}/check-answers"`)
+      await request(app())
+        .post(`${saved}/select-rating`)
+        .type('form')
+        .send({ selectedRating: 'STANDARD' })
+        .expect(302)
+        .expect('Location', `${saved}/confirm-rating/STANDARD`)
+    })
+
+    it.each([
+      [['offenceMurderManslaughter'], ['murder, manslaughter or life-threatening assault in custody']],
+      [['offenceAssistingSuicide'], ['assisting a suicide in custody']],
+      [['offenceSexualAssault'], ['sexual assault of someone of the same gender']],
+      [
+        ['offenceMurderManslaughter', 'offenceSexualAssault'],
+        ['murder, manslaughter or life-threatening assault in custody', 'sexual assault of someone of the same gender'],
+      ],
+    ])('requires high risk – general when %s is Yes, listing only those', async (fields, listed) => {
+      withAnswers({
+        ...type3Answers,
+        ...Object.fromEntries(
+          fields.flatMap(field => [
+            [field, true],
+            [`${field}Detail`, 'Evidence'],
+          ]),
+        ),
+      })
+      const page = await request(app()).get(`${saved}/select-rating`).expect(200)
+      expect(page.text).not.toMatch(/type="radio"/)
+      expect(page.text).toContain('The rating must be high risk – general and the prisoner must not share a cell.')
+      expect([...page.text.matchAll(/<li>([^<]+)<\/li>/g)].map(m => m[1])).toEqual(listed)
+      expect(page.text).toContain(`href="${saved}/check-answers"`)
+
+      await request(app()).post(`${saved}/select-rating`).type('form').send({ selectedRating: 'STANDARD' }).expect(200)
+      await request(app())
+        .post(`${saved}/select-rating`)
+        .type('form')
+        .send({ selectedRating: 'HIGH_GENERAL' })
+        .expect(302)
+        .expect('Location', `${saved}/confirm-rating/HIGH_GENERAL`)
+    })
+
+    it('sends an incomplete review back to check answers instead of rating it', async () => {
+      withAnswers({ ...type3Answers, otherHighRiskIndicators: null })
+      await request(app()).get(`${saved}/select-rating`).expect(302).expect('Location', `${saved}/check-answers`)
+    })
+  })
 })
