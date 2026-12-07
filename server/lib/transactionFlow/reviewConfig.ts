@@ -210,11 +210,8 @@ export const isNewInformationMdtReview = (answers: CsraReviewAnswers) =>
 export const reviewCompletionPath = (answers: CsraReviewAnswers) =>
   mdtReviewReasons.includes(answers.reviewReason) && answers.mdtReviewed === true ? 'check-answers' : 'select-rating'
 
-/**
- * A question page asked only after an MDT has reviewed the risk, for the review types given by `askedWhen`
- * (type 3 now, type 4 later).
- */
-class MdtReviewQuestionStep extends Step<CsraReviewAnswers> {
+/** A review question page whose saved answers are kept when it is hidden. */
+class ReviewQuestionStep extends Step<CsraReviewAnswers> {
   constructor(questions: Question<CsraReviewAnswers>[], askedWhen: (answers: CsraReviewAnswers) => boolean) {
     super({ questions })
     this.onlyWhen(askedWhen)
@@ -226,8 +223,11 @@ class MdtReviewQuestionStep extends Step<CsraReviewAnswers> {
   }
 }
 
-const newInformationStep = (questions: Question<CsraReviewAnswers>[]) =>
-  new MdtReviewQuestionStep(questions, isNewInformationMdtReview)
+const reviewQuestionStep = (questions: Question<CsraReviewAnswers>[]) =>
+  new ReviewQuestionStep(
+    questions,
+    answers => answers.reviewReason === 'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW' || isNewInformationMdtReview(answers),
+  )
 
 export type ReviewStep = {
   path: string
@@ -240,14 +240,6 @@ export const reviewSteps: ReviewStep[] = [
     path: 'reason',
     persistence: 'stage-reason',
     step: new Step<CsraReviewAnswers>({ questions: [reasonQuestion], title: 'Review reason' }),
-  },
-  {
-    path: 'scheduled-review',
-    persistence: 'pending',
-    step: new Step<CsraReviewAnswers>({ questions: [], title: 'Scheduled long term high risk review' }).dependsOn(
-      'reviewReason',
-      'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW',
-    ),
   },
   {
     path: 'multidisciplinary-team-review',
@@ -267,41 +259,41 @@ export const reviewSteps: ReviewStep[] = [
   {
     path: 'murder-and-assisting-suicide',
     persistence: 'update',
-    step: newInformationStep([reviewQuestions.offenceMurderManslaughter, reviewQuestions.offenceAssistingSuicide]),
+    step: reviewQuestionStep([reviewQuestions.offenceMurderManslaughter, reviewQuestions.offenceAssistingSuicide]),
   },
   {
     path: 'sexual-assault',
     persistence: 'update',
-    step: newInformationStep([reviewQuestions.offenceSexualAssault]),
+    step: reviewQuestionStep([reviewQuestions.offenceSexualAssault]),
   },
   {
     path: 'repeated-violence',
     persistence: 'update',
-    step: newInformationStep([reviewQuestions.offenceRepeatedViolence]),
+    step: reviewQuestionStep([reviewQuestions.offenceRepeatedViolence]),
   },
   {
     path: 'prejudice',
     persistence: 'update',
-    step: newInformationStep([reviewQuestions.offencePrejudiceMotivated]),
+    step: reviewQuestionStep([reviewQuestions.offencePrejudiceMotivated]),
   },
   {
     path: 'healthcare',
     persistence: 'update',
-    step: newInformationStep([reviewQuestions.healthcareIncreasedRisk]),
+    step: reviewQuestionStep([reviewQuestions.healthcareIncreasedRisk]),
   },
   {
     path: 'special-hospital-or-secure-unit',
     persistence: 'update',
-    step: newInformationStep([reviewQuestions.secureHospitalInpatient]),
+    step: reviewQuestionStep([reviewQuestions.secureHospitalInpatient]),
   },
   {
     path: 'personality-disorder',
     persistence: 'update',
-    step: newInformationStep([reviewQuestions.personalityDisorder]),
+    step: reviewQuestionStep([reviewQuestions.personalityDisorder]),
   },
   {
     path: 'other-indicators',
     persistence: 'update',
-    step: newInformationStep([reviewQuestions.otherHighRiskIndicators]),
+    step: reviewQuestionStep([reviewQuestions.otherHighRiskIndicators]),
   },
 ]

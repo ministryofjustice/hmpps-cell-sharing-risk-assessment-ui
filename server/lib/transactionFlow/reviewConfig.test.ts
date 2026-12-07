@@ -12,7 +12,6 @@ describe('review flow config', () => {
   it('defines the ordered steps and their save behaviour', () => {
     expect(reviewSteps.map(({ path, persistence }) => ({ path, persistence }))).toEqual([
       { path: 'reason', persistence: 'stage-reason' },
-      { path: 'scheduled-review', persistence: 'pending' },
       { path: 'multidisciplinary-team-review', persistence: 'pending' },
       { path: 'evidence', persistence: 'create' },
       { path: 'murder-and-assisting-suicide', persistence: 'update' },
@@ -25,12 +24,12 @@ describe('review flow config', () => {
       { path: 'other-indicators', persistence: 'update' },
     ])
     expect(reviewSteps[0].step.questions).toEqual([reasonQuestion])
-    expect(reviewSteps[3].step.questions[0]).toBeInstanceOf(ReviewEvidenceCheckbox)
+    expect(reviewSteps[2].step.questions[0]).toBeInstanceOf(ReviewEvidenceCheckbox)
     expect(evidenceSources.find(source => source.value === 'DPS')?.text).toBe('DPS')
   })
 
   it('configures the eight new-information review question pages and their evidence details', () => {
-    const steps = reviewSteps.slice(4)
+    const steps = reviewSteps.slice(3)
     expect(steps.map(({ step }) => step.questions.map(question => question.question))).toEqual([
       [
         'Is there any evidence of murder, manslaughter or a life-threatening assault on another prisoner while in custody?',
@@ -59,6 +58,23 @@ describe('review flow config', () => {
       ),
     ).toMatchObject({ offenceMurderManslaughter: false, offenceMurderManslaughterDetail: null })
   })
+
+  it.each([
+    ['SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW', undefined, 8],
+    ['SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW', false, 8],
+    ['SHORT_TERM_HIGH_RISK_REVIEW', undefined, 0],
+    ['NEW_OR_ADDITIONAL_INFORMATION', true, 8],
+    ['NEW_OR_ADDITIONAL_INFORMATION', false, 0],
+    ['RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', true, 0],
+  ] as const)(
+    'includes the expected question pages for %s with MDT reviewed %s',
+    (reviewReason, mdtReviewed, count) => {
+      const available = reviewSteps
+        .slice(3)
+        .filter(({ step }) => !step.removeIf({ reviewReason, mdtReviewed, evidenceSources: [] }))
+      expect(available.map(({ path }) => path)).toEqual(reviewSteps.slice(3, 3 + count).map(({ path }) => path))
+    },
+  )
 
   it('uses the review reason API values', () => {
     expect(reasonQuestion.items.map(item => item.value)).toEqual([

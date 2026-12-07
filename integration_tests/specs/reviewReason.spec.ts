@@ -25,7 +25,7 @@ const reasons = [
     value: 'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW',
     text: 'Scheduled long term high risk review',
     hint: 'A routine review for high risk prisoners, carried out at least once a year as part of offender management.',
-    destination: 'scheduled-review',
+    destination: 'evidence',
   },
   {
     value: 'SHORT_TERM_HIGH_RISK_REVIEW',
