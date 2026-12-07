@@ -1,26 +1,24 @@
 import { Request, RequestHandler, Response } from 'express'
 import { BadRequest, Conflict, NotFound } from 'http-errors'
 import { CsraReview, CsraReviewAnswers, CsraReviewReason } from '../data/csraApiTypes'
-import { availableReviewReasons, reasonQuestion, reviewSteps } from '../lib/transactionFlow/reviewConfig'
+import {
+  availableReviewReasons,
+  reasonQuestion,
+  reviewCompletionPath,
+  reviewSteps,
+} from '../lib/transactionFlow/reviewConfig'
 import { eraseRemovedSteps, validateStep } from '../lib/transactionFlow/stepSubmission'
 import { findNextAvailableStep, findPreviousStep } from '../lib/transactionFlow/stepNavigation'
 import type { Services } from '../services'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
-import { clearInterimJourney, getInterimAnswers } from './reviewInterimJourney'
+import { clearInterimJourney, currentAnswers, getInterimAnswers, getMdtAnswer } from './reviewInterimJourney'
+
+export { currentAnswers }
 
 type Dependencies = Pick<Services, 'csraService'>
 
 const isReason = (value: unknown): value is CsraReviewReason =>
   typeof value === 'string' && reasonQuestion.items.some(item => item.value === value)
-
-export function currentAnswers(review: CsraReview) {
-  const final = review.stages.find(stage => stage.stage === 'FINAL')
-  const interim = review.stages.find(stage => stage.stage === 'INTERIM')
-  return {
-    answers: final?.answers ?? interim?.answers ?? { reviewReason: null, evidenceSources: [] },
-    version: final?.version ?? 1,
-  }
-}
 
 function reviewUrl(prisonerNumber: string, reviewId?: string) {
   return `/prisoner/${prisonerNumber}/review${reviewId ? `/${reviewId}` : ''}`
@@ -95,6 +93,9 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
     let answers = savedAnswers
     if (!review && (persistence === 'create' || persistence === 'pending') && isReason(stagedReason)) {
       answers = { ...(answers ?? { evidenceSources: [] }), reviewReason: stagedReason }
+      if (persistence === 'create' && getMdtAnswer(req, prisonerNumber) === 'YES') {
+        answers.mdtReviewed = true
+      }
     }
     if (persistence !== 'stage-reason' && step.removeIf(answers)) throw NotFound('Review question not found')
 
@@ -149,7 +150,7 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
         const next = findNextAvailableStep(updated, steps, index)
         res.redirect(
           appendReferrers(
-            next ? `${targetBase}/${reviewSteps[next.stepId].path}` : `${targetBase}/select-rating`,
+            next ? `${targetBase}/${reviewSteps[next.stepId].path}` : `${targetBase}/${reviewCompletionPath(updated)}`,
             refs,
           ),
         )

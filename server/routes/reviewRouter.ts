@@ -5,7 +5,12 @@ import reviewQuestionController from '../controllers/reviewQuestionController'
 import { reviewSteps } from '../lib/transactionFlow/reviewConfig'
 import reviewSelectRatingController from '../controllers/reviewSelectRatingController'
 import interimJourneyGuard from '../controllers/reviewInterimJourney'
-import { showMdtQuestion, showMdtReviewed, submitMdtQuestion } from '../controllers/reviewMdtController'
+import {
+  redirectToEvidence,
+  savedReviewMdtQuestion,
+  showMdtQuestion,
+  submitMdtQuestion,
+} from '../controllers/reviewMdtController'
 import showInterimRating from '../controllers/reviewInterimRatingController'
 import reviewInterimConfirmController from '../controllers/reviewInterimConfirmController'
 import showInterimConfirmed from '../controllers/reviewInterimConfirmedController'
@@ -35,13 +40,23 @@ export default function reviewRouter(
   const mdtQuestionGuard = interimJourneyGuard(services)
   router.get('/multidisciplinary-team-review', mdtQuestionGuard, showMdtQuestion)
   router.post('/multidisciplinary-team-review', mdtQuestionGuard, submitMdtQuestion)
-  router.get('/mdt-review-unavailable', interimJourneyGuard(services, { requiresMdtAnswer: 'YES' }), showMdtReviewed)
+  router.get('/mdt-review-unavailable', interimJourneyGuard(services, { requiresMdtAnswer: 'YES' }), redirectToEvidence)
   router.get('/interim-rating', interimJourneyGuard(services, { requiresMdtAnswer: 'NO' }), showInterimRating)
   const confirmInterim = reviewInterimConfirmController(services)
   const confirmInterimGuard = interimJourneyGuard(services, { requiresMdtAnswer: 'NO', allowsStartedReview: true })
   router.get('/confirm-interim-rating', confirmInterimGuard, confirmInterim.show)
   router.post('/confirm-interim-rating', confirmInterimGuard, confirmInterim.submit)
   router.get('/interim-rating-confirmed', showInterimConfirmed)
+
+  // The same MDT and interim pages for a review already saved from its evidence page, when the user goes back
+  // and changes the MDT answer. The review ID comes from the URL rather than the session.
+  const savedMdtQuestion = savedReviewMdtQuestion(services)
+  router.get('/:reviewId/multidisciplinary-team-review', savedMdtQuestion.show)
+  router.post('/:reviewId/multidisciplinary-team-review', savedMdtQuestion.submit)
+  router.get('/:reviewId/interim-rating', interimJourneyGuard(services, { requiresMdtAnswer: 'NO' }), showInterimRating)
+  router.get('/:reviewId/confirm-interim-rating', confirmInterimGuard, confirmInterim.show)
+  router.post('/:reviewId/confirm-interim-rating', confirmInterimGuard, confirmInterim.submit)
+  router.get('/:reviewId/interim-rating-confirmed', showInterimConfirmed)
 
   router.get('/:reviewId/confirm-rating/:rating', confirmRating)
   router.post('/:reviewId/confirm-rating/:rating', confirmRating)
