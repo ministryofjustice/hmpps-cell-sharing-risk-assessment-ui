@@ -226,6 +226,71 @@ const reviewQuestions = {
       ...reviewDetail,
     },
   ),
+  wantsToHarmOrKill: new YesNoWithDetailQuestion<CsraReviewAnswers>(
+    'Is there any evidence that the prisoner wants to seriously harm or kill someone?',
+    'wantsToHarmOrKill',
+    'wantsToHarmOrKillDetail',
+    {
+      validationMessages: {
+        required: 'Select yes if there is any evidence that the prisoner wants to seriously harm or kill someone',
+      },
+      ...reviewEvidenceDetail,
+    },
+  ),
+  strangeOrUnusualBehaviour: new YesNoWithDetailQuestion<CsraReviewAnswers>(
+    'Has any strange or unusual behaviour been observed?',
+    'strangeOrUnusualBehaviour',
+    'strangeOrUnusualBehaviourDetail',
+    {
+      validationMessages: { required: 'Select yes if any strange or unusual behaviour has been observed' },
+      ...reviewDetail,
+    },
+  ),
+  clinicalParanoidBehaviour: new YesNoWithDetailQuestion<CsraReviewAnswers>(
+    'Is there clinical evidence of paranoid behaviour?',
+    'clinicalParanoidBehaviour',
+    'clinicalParanoidBehaviourDetail',
+    {
+      hint: 'This must be confirmed by a healthcare assessment.',
+      validationMessages: { required: 'Select yes if there is clinical evidence of paranoid behaviour' },
+      ...reviewEvidenceDetail,
+    },
+  ),
+  // Recent change in behaviour (type 4) words these differently from the scheduled review, but saves the same answers.
+  saidIncreasedRisk: new YesNoWithDetailQuestion<CsraReviewAnswers>(
+    'Has the prisoner said anything that indicates an increased risk when sharing a cell?',
+    'likelyToHarmCellmate',
+    'likelyToHarmCellmateDetail',
+    {
+      validationMessages: {
+        required: 'Select yes if the prisoner has said anything that indicates an increased risk when sharing a cell',
+      },
+      ...detailOptions('of what the prisoner said'),
+    },
+  ),
+  repeatedViolenceTowardsStaffOrPrisoners: new YesNoWithDetailQuestion<CsraReviewAnswers>(
+    'Is there evidence of repeated violence towards staff or other prisoners in custody?',
+    'offenceRepeatedViolence',
+    'offenceRepeatedViolenceDetail',
+    {
+      hint: 'Including in other establishments or previous custody towards either staff or other prisoners.',
+      validationMessages: {
+        required: 'Select yes if there is evidence of repeated violence towards staff or other prisoners in custody',
+      },
+      ...reviewEvidenceDetail,
+    },
+  ),
+  frequentCellChangeRequests: new YesNoWithDetailQuestion<CsraReviewAnswers>(
+    'Has the prisoner or their cellmate frequently requested to change cell?',
+    'frequentCellChangeRequests',
+    'frequentCellChangeRequestsDetail',
+    {
+      validationMessages: {
+        required: 'Select yes if the prisoner or their cellmate has frequently requested to change cell',
+      },
+      ...reviewDetail,
+    },
+  ),
   otherHighRiskIndicators: new YesNoWithDetailQuestion<CsraReviewAnswers>(
     'Are there any other indicators to suggest the prisoner is high risk?',
     'otherHighRiskIndicators',
@@ -356,6 +421,38 @@ export const reviewSteps: ReviewStep[] = [
     path: 'personality-disorder',
     persistence: 'update',
     step: reviewQuestionStep([reviewQuestions.personalityDisorder]).onlyForType(3),
+  },
+  {
+    path: 'serious-harm',
+    persistence: 'update',
+    step: reviewQuestionStep([reviewQuestions.wantsToHarmOrKill]).onlyForType(4),
+  },
+  {
+    path: 'strange-or-unusual-behaviour',
+    persistence: 'update',
+    step: reviewQuestionStep([reviewQuestions.strangeOrUnusualBehaviour]).onlyForType(4),
+  },
+  {
+    path: 'paranoid-behaviour',
+    persistence: 'update',
+    step: reviewQuestionStep([reviewQuestions.clinicalParanoidBehaviour]).onlyForType(4),
+  },
+  {
+    path: 'increased-risk-and-vulnerability',
+    persistence: 'update',
+    step: reviewQuestionStep([reviewQuestions.saidIncreasedRisk, reviewQuestions.significantlyVulnerable]).onlyForType(
+      4,
+    ),
+  },
+  {
+    path: 'violence-towards-staff-or-prisoners',
+    persistence: 'update',
+    step: reviewQuestionStep([reviewQuestions.repeatedViolenceTowardsStaffOrPrisoners]).onlyForType(4),
+  },
+  {
+    path: 'requests-to-change-cell',
+    persistence: 'update',
+    step: reviewQuestionStep([reviewQuestions.frequentCellChangeRequests]).onlyForType(4),
   },
   {
     path: 'other-indicators',
