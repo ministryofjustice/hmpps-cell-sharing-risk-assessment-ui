@@ -472,6 +472,10 @@ describe('review journey', () => {
     }
     /* eslint-enable no-await-in-loop */
     expect(csraService.updateReviewAnswers).toHaveBeenCalledTimes(10)
+    const selectRating = await agent.get(`${base}/review-123/select-rating?referrer=reviews-in-progress`).expect(200)
+    expect(selectRating.text).toContain(`href="${base}/review-123/other-indicators?referrer=reviews-in-progress"`)
+    const invalidRating = await agent.post(`${base}/review-123/select-rating`).type('form').send({}).expect(200)
+    expect(invalidRating.text).toContain(`href="${base}/review-123/other-indicators"`)
     await agent.get(`${base}/review-123/special-hospital-or-secure-unit`).expect(404)
     await agent.get(`${base}/review-123/personality-disorder`).expect(404)
   })
