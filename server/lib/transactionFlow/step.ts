@@ -1,6 +1,13 @@
 import Question, { QuestionContext } from './questionTypes/base'
 import BaseAnswersObject from './baseAnswersObject'
 
+const numericTypeMap: Record<string, number> = {
+  SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW: 1,
+  SHORT_TERM_HIGH_RISK_REVIEW: 2,
+  NEW_OR_ADDITIONAL_INFORMATION: 3,
+  RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING: 4,
+}
+
 export default class Step<AnswersObject extends BaseAnswersObject> {
   title?: string
 
@@ -36,6 +43,11 @@ export default class Step<AnswersObject extends BaseAnswersObject> {
 
   onlyWhen(condition: (assessmentAnswers: AnswersObject) => boolean) {
     this.conditions.push(condition)
+    return this
+  }
+
+  onlyForType(...types: number[]) {
+    this.conditions.push(assessmentAnswers => types.includes(numericTypeMap[assessmentAnswers.reviewReason]))
     return this
   }
 

@@ -18,6 +18,9 @@ describe('review flow config', () => {
       { path: 'sexual-assault', persistence: 'update' },
       { path: 'repeated-violence', persistence: 'update' },
       { path: 'prejudice', persistence: 'update' },
+      { path: 'arson', persistence: 'update' },
+      { path: 'kidnap-hostage', persistence: 'update' },
+      { path: 'likely-to-harm-or-be-harmed', persistence: 'update' },
       { path: 'healthcare', persistence: 'update' },
       { path: 'special-hospital-or-secure-unit', persistence: 'update' },
       { path: 'personality-disorder', persistence: 'update' },
@@ -28,7 +31,7 @@ describe('review flow config', () => {
     expect(evidenceSources.find(source => source.value === 'DPS')?.text).toBe('DPS')
   })
 
-  it('configures the eight new-information review question pages and their evidence details', () => {
+  it('configures the review question pages and their evidence details', () => {
     const steps = reviewSteps.slice(3)
     expect(steps.map(({ step }) => step.questions.map(question => question.question))).toEqual([
       [
@@ -38,6 +41,12 @@ describe('review flow config', () => {
       ['Is there evidence of sexual assault of a same sex victim?'],
       ['Is there evidence of repeated violence in custody?'],
       ['Is there evidence of racial, homophobic or other offending motivated by prejudice?'],
+      ['Is there evidence of arson or fire setting?'],
+      ['Is there evidence of kidnap, hostage taking and false imprisonment?'],
+      [
+        'Has the prisoner said anything to indicate they are an increased risk when sharing a cell?',
+        'Is the prisoner significantly vulnerable to assault by others?',
+      ],
       ['Is there new information from a healthcare assessment that indicates a change in cell sharing risk?'],
       ['Was the prisoner previously an in-patient at a special hospital or secure unit?'],
       ['Has the prisoner been diagnosed with a personality disorder?'],
@@ -60,19 +69,48 @@ describe('review flow config', () => {
   })
 
   it.each([
-    ['SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW', undefined, 8],
-    ['SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW', false, 8],
-    ['SHORT_TERM_HIGH_RISK_REVIEW', undefined, 0],
-    ['NEW_OR_ADDITIONAL_INFORMATION', true, 8],
-    ['NEW_OR_ADDITIONAL_INFORMATION', false, 0],
-    ['RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', true, 0],
+    [
+      'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW',
+      undefined,
+      [
+        'murder-and-assisting-suicide',
+        'sexual-assault',
+        'repeated-violence',
+        'prejudice',
+        'arson',
+        'kidnap-hostage',
+        'likely-to-harm-or-be-harmed',
+        'healthcare',
+        'other-indicators',
+      ],
+    ],
+    ['SHORT_TERM_HIGH_RISK_REVIEW', undefined, []],
+    [
+      'NEW_OR_ADDITIONAL_INFORMATION',
+      true,
+      [
+        'murder-and-assisting-suicide',
+        'sexual-assault',
+        'repeated-violence',
+        'prejudice',
+        'healthcare',
+        'special-hospital-or-secure-unit',
+        'personality-disorder',
+        'other-indicators',
+      ],
+    ],
+    ['NEW_OR_ADDITIONAL_INFORMATION', false, []],
+    ['NEW_OR_ADDITIONAL_INFORMATION', undefined, []],
+    ['RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', true, ['other-indicators']],
+    ['RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', false, []],
+    ['RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', undefined, []],
   ] as const)(
     'includes the expected question pages for %s with MDT reviewed %s',
-    (reviewReason, mdtReviewed, count) => {
+    (reviewReason, mdtReviewed, paths) => {
       const available = reviewSteps
         .slice(3)
         .filter(({ step }) => !step.removeIf({ reviewReason, mdtReviewed, evidenceSources: [] }))
-      expect(available.map(({ path }) => path)).toEqual(reviewSteps.slice(3, 3 + count).map(({ path }) => path))
+      expect(available.map(({ path }) => path)).toEqual(paths)
     },
   )
 

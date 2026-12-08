@@ -86,15 +86,13 @@ export const evidenceSources: { value: CsraReviewEvidenceSource; text: string }[
   { value: 'OTHER', text: 'Other' },
 ]
 
-const reviewEvidenceDetail = {
-  detailLabel: 'Provide details of the evidence',
-  detailValidationMessages: { required: 'Enter details of the evidence' },
-}
+const detailOptions = (appendedText?: string) => ({
+  detailLabel: `Provide details${appendedText ? ` ${appendedText}` : ''}`,
+  detailValidationMessages: { required: `Enter details${appendedText ? ` ${appendedText}` : ''}` },
+})
 
-const reviewDetail = {
-  detailLabel: 'Provide details',
-  detailValidationMessages: { required: 'Enter details' },
-}
+const reviewEvidenceDetail = detailOptions('of the evidence')
+const reviewDetail = detailOptions()
 
 const reviewQuestions = {
   offenceMurderManslaughter: new YesNoWithDetailQuestion<CsraReviewAnswers>(
@@ -147,6 +145,53 @@ const reviewQuestions = {
         required: 'Select yes if there is evidence of racial, homophobic or other offending motivated by prejudice',
       },
       ...reviewEvidenceDetail,
+    },
+  ),
+  offenceArson: new YesNoWithDetailQuestion<CsraReviewAnswers>(
+    'Is there evidence of arson or fire setting?',
+    'offenceArson',
+    'offenceArsonDetail',
+    {
+      hint: 'Either while in custody or in the community.',
+      validationMessages: {
+        required: 'Select yes if there is evidence of arson or fire setting',
+      },
+      ...reviewEvidenceDetail,
+    },
+  ),
+  offenceKidnapHostage: new YesNoWithDetailQuestion<CsraReviewAnswers>(
+    'Is there evidence of kidnap, hostage taking and false imprisonment?',
+    'offenceKidnapHostage',
+    'offenceKidnapHostageDetail',
+    {
+      hint: 'Either while in custody or in the community.',
+      validationMessages: {
+        required: 'Select yes if there is evidence of kidnap, hostage taking or false imprisonment',
+      },
+      ...reviewEvidenceDetail,
+    },
+  ),
+  likelyToHarmCellmate: new YesNoWithDetailQuestion<CsraReviewAnswers>(
+    'Has the prisoner said anything to indicate they are an increased risk when sharing a cell?',
+    'likelyToHarmCellmate',
+    'likelyToHarmCellmateDetail',
+    {
+      validationMessages: {
+        required:
+          'Select yes if the prisoner has said anything to indicate they are an increased risk when sharing a cell',
+      },
+      ...detailOptions('of what the prisoner said'),
+    },
+  ),
+  significantlyVulnerable: new YesNoWithDetailQuestion<CsraReviewAnswers>(
+    'Is the prisoner significantly vulnerable to assault by others?',
+    'significantlyVulnerable',
+    'significantlyVulnerableDetail',
+    {
+      validationMessages: {
+        required: 'Select yes if the prisoner is significantly vulnerable to assault by others',
+      },
+      ...detailOptions('of why the prisoner is at risk'),
     },
   ),
   healthcareIncreasedRisk: new YesNoWithDetailQuestion<CsraReviewAnswers>(
@@ -226,7 +271,7 @@ class ReviewQuestionStep extends Step<CsraReviewAnswers> {
 const reviewQuestionStep = (questions: Question<CsraReviewAnswers>[]) =>
   new ReviewQuestionStep(
     questions,
-    answers => answers.reviewReason === 'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW' || isNewInformationMdtReview(answers),
+    answers => !mdtReviewReasons.includes(answers.reviewReason) || answers.mdtReviewed === true,
   )
 
 export type ReviewStep = {
@@ -259,42 +304,63 @@ export const reviewSteps: ReviewStep[] = [
   {
     path: 'murder-and-assisting-suicide',
     persistence: 'update',
-    step: reviewQuestionStep([reviewQuestions.offenceMurderManslaughter, reviewQuestions.offenceAssistingSuicide]),
+    step: reviewQuestionStep([
+      reviewQuestions.offenceMurderManslaughter,
+      reviewQuestions.offenceAssistingSuicide,
+    ]).onlyForType(1, 3),
   },
   {
     path: 'sexual-assault',
     persistence: 'update',
-    step: reviewQuestionStep([reviewQuestions.offenceSexualAssault]),
+    step: reviewQuestionStep([reviewQuestions.offenceSexualAssault]).onlyForType(1, 3),
   },
   {
     path: 'repeated-violence',
     persistence: 'update',
-    step: reviewQuestionStep([reviewQuestions.offenceRepeatedViolence]),
+    step: reviewQuestionStep([reviewQuestions.offenceRepeatedViolence]).onlyForType(1, 3),
   },
   {
     path: 'prejudice',
     persistence: 'update',
-    step: reviewQuestionStep([reviewQuestions.offencePrejudiceMotivated]),
+    step: reviewQuestionStep([reviewQuestions.offencePrejudiceMotivated]).onlyForType(1, 3),
+  },
+  {
+    path: 'arson',
+    persistence: 'update',
+    step: reviewQuestionStep([reviewQuestions.offenceArson]).onlyForType(1),
+  },
+  {
+    path: 'kidnap-hostage',
+    persistence: 'update',
+    step: reviewQuestionStep([reviewQuestions.offenceKidnapHostage]).onlyForType(1),
+  },
+  {
+    path: 'likely-to-harm-or-be-harmed',
+    persistence: 'update',
+    step: reviewQuestionStep([
+      reviewQuestions.likelyToHarmCellmate,
+      reviewQuestions.significantlyVulnerable,
+    ]).onlyForType(1),
   },
   {
     path: 'healthcare',
     persistence: 'update',
-    step: reviewQuestionStep([reviewQuestions.healthcareIncreasedRisk]),
+    step: reviewQuestionStep([reviewQuestions.healthcareIncreasedRisk]).onlyForType(1, 3),
   },
   {
     path: 'special-hospital-or-secure-unit',
     persistence: 'update',
-    step: reviewQuestionStep([reviewQuestions.secureHospitalInpatient]),
+    step: reviewQuestionStep([reviewQuestions.secureHospitalInpatient]).onlyForType(3),
   },
   {
     path: 'personality-disorder',
     persistence: 'update',
-    step: reviewQuestionStep([reviewQuestions.personalityDisorder]),
+    step: reviewQuestionStep([reviewQuestions.personalityDisorder]).onlyForType(3),
   },
   {
     path: 'other-indicators',
     persistence: 'update',
-    step: reviewQuestionStep([reviewQuestions.otherHighRiskIndicators]),
+    step: reviewQuestionStep([reviewQuestions.otherHighRiskIndicators]).onlyForType(1, 3, 4),
   },
 ]
 

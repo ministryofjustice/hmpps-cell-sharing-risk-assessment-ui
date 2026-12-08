@@ -1,4 +1,4 @@
-import { CsraAssessmentStageAnswers } from '../../data/csraApiTypes'
+import { CsraAssessmentStageAnswers, CsraReviewAnswers } from '../../data/csraApiTypes'
 import Question from './questionTypes/base'
 import YesNoWithDetailQuestion from './questionTypes/yesNoWithDetail'
 import Step from './step'
@@ -56,6 +56,44 @@ describe('Step', () => {
     const step = new Step({ questions: [] })
 
     expect(step.removeIf(makeAssessment())).toBe(false)
+  })
+
+  it.each([
+    ['SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW', 1],
+    ['SHORT_TERM_HIGH_RISK_REVIEW', 2],
+    ['NEW_OR_ADDITIONAL_INFORMATION', 3],
+    ['RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', 4],
+  ] as const)('maps %s to review type %s', (reviewReason, type) => {
+    const answers: CsraReviewAnswers = { reviewReason, evidenceSources: [] }
+    for (const candidate of [1, 2, 3, 4]) {
+      const step = new Step<CsraReviewAnswers>({ questions: [] })
+      expect(step.onlyForType(candidate)).toBe(step)
+      expect(step.removeIf(answers)).toBe(candidate !== type)
+    }
+  })
+
+  it('allows multiple review types and combines the type filter with other conditions', () => {
+    const step = new Step<CsraReviewAnswers>({ questions: [] })
+      .onlyForType(1, 3)
+      .onlyWhen(answers => answers.mdtReviewed === true)
+    expect(
+      step.removeIf({ reviewReason: 'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW', evidenceSources: [], mdtReviewed: true }),
+    ).toBe(false)
+    expect(
+      step.removeIf({ reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION', evidenceSources: [], mdtReviewed: true }),
+    ).toBe(false)
+    expect(
+      step.removeIf({ reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION', evidenceSources: [], mdtReviewed: false }),
+    ).toBe(true)
+    expect(
+      step.removeIf({ reviewReason: 'RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', evidenceSources: [], mdtReviewed: true }),
+    ).toBe(true)
+    expect(step.removeIf({ reviewReason: null, evidenceSources: [], mdtReviewed: true })).toBe(true)
+    expect(
+      new Step<CsraReviewAnswers>({ questions: [] })
+        .onlyForType()
+        .removeIf({ reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION', evidenceSources: [] }),
+    ).toBe(true)
   })
 
   it('is complete when all questions are complete', () => {
