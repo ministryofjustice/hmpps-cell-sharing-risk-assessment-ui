@@ -2,12 +2,14 @@ import { RequestHandler } from 'express'
 import { Conflict, NotFound } from 'http-errors'
 import type { Services } from '../services'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
-import { currentAnswers } from './reviewQuestionController'
+import { currentAnswers } from './reviewInterimJourney'
 import {
   isReadyToCheckAnswers,
   mandatoryHighGeneralAnswers,
   reviewCompletionPath,
+  reviewSteps,
 } from '../lib/transactionFlow/reviewConfig'
+import { findPreviousStep } from '../lib/transactionFlow/stepNavigation'
 
 type Dependencies = Pick<Services, 'csraService'>
 type Rating = 'HIGH_GENERAL' | 'HIGH_SPECIFIC' | 'STANDARD'
@@ -52,6 +54,13 @@ export default function reviewSelectRatingController({ csraService }: Dependenci
     const selectedRating = req.method === 'POST' ? submitted : req.session.reviewSelectedRatings?.[sessionKey]
     const validationErrors = req.method === 'POST' ? { selectedRating: { text: 'Select a CSRA rating' } } : undefined
     const csra = await csraService.getCurrentRating(res.locals.user.username, prisonerNumber)
+    const previous = findPreviousStep(
+      answers,
+      reviewSteps.map(({ step }) => step),
+    )
+    const backLink = checksAnswers
+      ? checkAnswersLink
+      : appendReferrers(`${base}/${previous ? reviewSteps[previous.stepId].path : 'evidence'}`, refs)
     res.render('pages/csraSelectRating', {
       isReview: true,
       isShortTermReview: answers.reviewReason === 'SHORT_TERM_HIGH_RISK_REVIEW',
@@ -60,7 +69,7 @@ export default function reviewSelectRatingController({ csraService }: Dependenci
       csra,
       selectedRating,
       validationErrors,
-      backLink: checksAnswers ? checkAnswersLink : evidenceLink,
+      backLink,
       cancelLink,
       referrers: refs,
     })

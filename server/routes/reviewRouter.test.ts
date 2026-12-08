@@ -251,7 +251,7 @@ describe('review journey', () => {
       .expect('Location', `${base}/review-123/check-answers`)
   })
 
-  it('does not ask the new information questions for a recent change in behaviour review', async () => {
+  it('only asks other indicators before check answers for an MDT-reviewed recent change in behaviour review', async () => {
     const agent = request.agent(app())
     await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING' })
     await agent.post(`${base}/multidisciplinary-team-review`).type('form').send({ mdtReviewed: 'YES' })
@@ -259,6 +259,28 @@ describe('review journey', () => {
       .post(`${base}/evidence`)
       .type('form')
       .send({ evidenceSources: 'PNC' })
+      .expect(302)
+      .expect('Location', `${base}/review-123/other-indicators`)
+    csraService.getReviewForEditing.mockResolvedValue({
+      ...review,
+      stages: [
+        {
+          ...review.stages[0],
+          answers: {
+            reviewReason: 'RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING',
+            evidenceSources: [{ source: 'PNC' }],
+            mdtReviewed: true,
+          },
+        },
+      ],
+    })
+    const page = await agent.get(`${base}/review-123/other-indicators`).expect(200)
+    expect(page.text).toContain(`href="${base}/review-123/evidence"`)
+    await agent.get(`${base}/review-123/murder-and-assisting-suicide`).expect(404)
+    await agent
+      .post(`${base}/review-123/other-indicators`)
+      .type('form')
+      .send({ version: '3', otherHighRiskIndicators: 'NO' })
       .expect(302)
       .expect('Location', `${base}/review-123/check-answers`)
   })
@@ -428,10 +450,11 @@ describe('review journey', () => {
       ],
       ['sexual-assault', { offenceSexualAssault: 'NO' }, 'repeated-violence'],
       ['repeated-violence', { offenceRepeatedViolence: 'NO' }, 'prejudice'],
-      ['prejudice', { offencePrejudiceMotivated: 'NO' }, 'healthcare'],
-      ['healthcare', { healthcareIncreasedRisk: 'NO' }, 'special-hospital-or-secure-unit'],
-      ['special-hospital-or-secure-unit', { secureHospitalInpatient: 'NO' }, 'personality-disorder'],
-      ['personality-disorder', { personalityDisorder: 'NO' }, 'other-indicators'],
+      ['prejudice', { offencePrejudiceMotivated: 'NO' }, 'arson'],
+      ['arson', { offenceArson: 'NO' }, 'kidnap-hostage'],
+      ['kidnap-hostage', { offenceKidnapHostage: 'NO' }, 'likely-to-harm-or-be-harmed'],
+      ['likely-to-harm-or-be-harmed', { likelyToHarmCellmate: 'NO', significantlyVulnerable: 'NO' }, 'healthcare'],
+      ['healthcare', { healthcareIncreasedRisk: 'NO' }, 'other-indicators'],
       ['other-indicators', { otherHighRiskIndicators: 'NO' }, 'select-rating'],
     ] as const
     let previous = 'evidence'
@@ -448,8 +471,104 @@ describe('review journey', () => {
       previous = path
     }
     /* eslint-enable no-await-in-loop */
-    expect(csraService.updateReviewAnswers).toHaveBeenCalledTimes(9)
+    expect(csraService.updateReviewAnswers).toHaveBeenCalledTimes(10)
+    const selectRating = await agent.get(`${base}/review-123/select-rating?referrer=reviews-in-progress`).expect(200)
+    expect(selectRating.text).toContain(`href="${base}/review-123/other-indicators?referrer=reviews-in-progress"`)
+    const invalidRating = await agent.post(`${base}/review-123/select-rating`).type('form').send({}).expect(200)
+    expect(invalidRating.text).toContain(`href="${base}/review-123/other-indicators"`)
+    await agent.get(`${base}/review-123/special-hospital-or-secure-unit`).expect(404)
+    await agent.get(`${base}/review-123/personality-disorder`).expect(404)
   })
+
+  it.each([
+    ['arson', 'offenceArson', 'of the evidence', {}],
+    ['kidnap-hostage', 'offenceKidnapHostage', 'of the evidence', {}],
+    [
+      'likely-to-harm-or-be-harmed',
+      'likelyToHarmCellmate',
+      'of what the prisoner said',
+      { significantlyVulnerable: 'NO' },
+    ],
+    [
+      'likely-to-harm-or-be-harmed',
+      'significantlyVulnerable',
+      'of why the prisoner is at risk',
+      { likelyToHarmCellmate: 'NO' },
+    ],
+  ] as const)(
+    'validates and saves %s details for %s in scheduled reviews',
+    async (path, field, detailText, otherValues) => {
+      const answers: CsraReviewAnswers = {
+        reviewReason: 'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW',
+        evidenceSources: [{ source: 'PNC' }],
+      }
+      csraService.getReviewForEditing.mockResolvedValue({
+        ...review,
+        stages: [{ ...review.stages[0], answers }],
+      })
+      const agent = request.agent(app())
+      const page = await agent.get(`${base}/review-123/${path}`).expect(200)
+      expect(page.text).toContain(`Provide details ${detailText}`)
+      const unanswered = await agent
+        .post(`${base}/review-123/${path}`)
+        .type('form')
+        .send({ version: '3', ...otherValues })
+        .expect(200)
+      expect(unanswered.text).toContain('Select yes if')
+      const missingDetails = await agent
+        .post(`${base}/review-123/${path}`)
+        .type('form')
+        .send({ version: '3', ...otherValues, [field]: 'YES' })
+        .expect(200)
+      expect(missingDetails.text).toContain(`Enter details ${detailText}`)
+      expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
+      await agent
+        .post(`${base}/review-123/${path}`)
+        .type('form')
+        .send({ version: '3', ...otherValues, [field]: 'YES', [`${field}Detail`]: 'Evidence notes' })
+        .expect(302)
+      expect(csraService.updateReviewAnswers).toHaveBeenLastCalledWith(
+        user.username,
+        'A1234BC',
+        'review-123',
+        'LEI',
+        3,
+        expect.objectContaining({ [field]: true, [`${field}Detail`]: 'Evidence notes' }),
+      )
+      csraService.getReviewForEditing.mockResolvedValue({
+        ...review,
+        stages: [
+          {
+            ...review.stages[0],
+            answers: { ...answers, [field]: true, [`${field}Detail`]: 'Evidence notes' },
+          },
+        ],
+      })
+      await agent
+        .post(`${base}/review-123/${path}`)
+        .type('form')
+        .send({ version: '3', ...otherValues, [field]: 'NO', [`${field}Detail`]: 'Discard this' })
+        .expect(302)
+      expect(csraService.updateReviewAnswers).toHaveBeenLastCalledWith(
+        user.username,
+        'A1234BC',
+        'review-123',
+        'LEI',
+        3,
+        expect.objectContaining({ [field]: false, [`${field}Detail`]: null }),
+      )
+      csraService.getReviewForEditing.mockResolvedValue({
+        ...review,
+        stages: [
+          {
+            ...review.stages[0],
+            answers: { ...answers, reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION', mdtReviewed: true },
+          },
+        ],
+      })
+      await agent.get(`${base}/review-123/${path}`).expect(404)
+    },
+  )
 
   it('does not expose offences for other review reasons or the removed scheduled-review page', async () => {
     await request(app()).get(`${base}/review-123/offences`).expect(404)

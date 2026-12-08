@@ -54,7 +54,12 @@ describe('review rating confirmation', () => {
     })
   const agentFor = async (rating: string) => {
     const agent = request.agent(app())
-    await agent.post(`${base}/select-rating`).type('form').send({ selectedRating: rating }).expect(302)
+    await agent
+      .post(`${base}/select-rating`)
+      .type('form')
+      .send({ selectedRating: rating })
+      .expect(302)
+      .expect('Location', `${base}/confirm-rating/${rating}`)
     return agent
   }
   const validValues = {
@@ -241,6 +246,7 @@ describe('review rating confirmation', () => {
       reviewReason,
       mdtReviewed: true,
       personalityDisorder: false,
+      otherHighRiskIndicators: false,
     }
     csraService.getReviewForEditing.mockResolvedValue({ ...review, stages: [{ ...review.stages[0], answers }] })
     const agent = await agentFor(rating)
