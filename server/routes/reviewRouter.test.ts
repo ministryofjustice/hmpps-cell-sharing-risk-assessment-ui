@@ -251,38 +251,318 @@ describe('review journey', () => {
       .expect('Location', `${base}/review-123/check-answers`)
   })
 
-  it('only asks other indicators before check answers for an MDT-reviewed recent change in behaviour review', async () => {
-    const agent = request.agent(app())
-    await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING' })
-    await agent.post(`${base}/multidisciplinary-team-review`).type('form').send({ mdtReviewed: 'YES' })
-    await agent
-      .post(`${base}/evidence`)
-      .type('form')
-      .send({ evidenceSources: 'PNC' })
-      .expect(302)
-      .expect('Location', `${base}/review-123/other-indicators`)
-    csraService.getReviewForEditing.mockResolvedValue({
+  describe('MDT-reviewed recent change in behaviour or thinking review', () => {
+    const type4Answers: CsraReviewAnswers = {
+      reviewReason: 'RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING',
+      evidenceSources: [{ source: 'PNC' }],
+      mdtReviewed: true,
+    }
+    const type4Review = (answers: Partial<CsraReviewAnswers> = {}): CsraReview => ({
       ...review,
-      stages: [
-        {
-          ...review.stages[0],
-          answers: {
-            reviewReason: 'RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING',
-            evidenceSources: [{ source: 'PNC' }],
-            mdtReviewed: true,
-          },
-        },
-      ],
+      stages: [{ stage: 'FINAL', version: 3, answers: { ...type4Answers, ...answers } }],
     })
-    const page = await agent.get(`${base}/review-123/other-indicators`).expect(200)
-    expect(page.text).toContain(`href="${base}/review-123/evidence"`)
-    await agent.get(`${base}/review-123/murder-and-assisting-suicide`).expect(404)
-    await agent
-      .post(`${base}/review-123/other-indicators`)
-      .type('form')
-      .send({ version: '3', otherHighRiskIndicators: 'NO' })
-      .expect(302)
-      .expect('Location', `${base}/review-123/check-answers`)
+
+    it('saves evidence as a new review and goes to the first question, with a back link to the MDT answer', async () => {
+      const agent = request.agent(app())
+      await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING' })
+      await agent
+        .post(`${base}/multidisciplinary-team-review`)
+        .type('form')
+        .send({ mdtReviewed: 'YES' })
+        .expect(302)
+        .expect('Location', `${base}/evidence`)
+      const evidence = await agent.get(`${base}/evidence`).expect(200)
+      expect(evidence.text).toContain(`href="${base}/multidisciplinary-team-review"`)
+      const mdt = await agent.get(`${base}/multidisciplinary-team-review`).expect(200)
+      expect(mdt.text).toMatch(/value="YES"[^>]*checked/)
+      await agent
+        .post(`${base}/evidence`)
+        .type('form')
+        .send({ evidenceSources: 'PNC' })
+        .expect(302)
+        .expect('Location', `${base}/review-123/serious-harm`)
+      expect(csraService.startCsraReview).toHaveBeenCalledWith(user.username, 'A1234BC', 'LEI', type4Answers)
+    })
+
+    it('updates the review already in progress when evidence is saved again', async () => {
+      csraService.getReviewForEditing.mockResolvedValue(type4Review())
+      await request(app())
+        .post(`${base}/review-123/evidence`)
+        .type('form')
+        .send({ version: '3', evidenceSources: ['PNC', 'DPS'] })
+        .expect(302)
+        .expect('Location', `${base}/review-123/serious-harm`)
+      expect(csraService.startCsraReview).not.toHaveBeenCalled()
+      expect(csraService.updateReviewAnswers).toHaveBeenCalledWith(user.username, 'A1234BC', 'review-123', 'LEI', 3, {
+        ...type4Answers,
+        evidenceSources: [{ source: 'PNC' }, { source: 'DPS' }],
+      })
+    })
+
+    it.each([
+      [
+        'serious-harm',
+        'evidence',
+        'strange-or-unusual-behaviour',
+        { wantsToHarmOrKill: 'YES', wantsToHarmOrKillDetail: 'Threats' },
+      ],
+      [
+        'strange-or-unusual-behaviour',
+        'serious-harm',
+        'paranoid-behaviour',
+        { strangeOrUnusualBehaviour: 'YES', strangeOrUnusualBehaviourDetail: 'Talking to himself' },
+      ],
+      [
+        'paranoid-behaviour',
+        'strange-or-unusual-behaviour',
+        'increased-risk-and-vulnerability',
+        { clinicalParanoidBehaviour: 'NO' },
+      ],
+      [
+        'increased-risk-and-vulnerability',
+        'paranoid-behaviour',
+        'violence-towards-staff-or-prisoners',
+        { likelyToHarmCellmate: 'NO', significantlyVulnerable: 'NO' },
+      ],
+      [
+        'violence-towards-staff-or-prisoners',
+        'increased-risk-and-vulnerability',
+        'requests-to-change-cell',
+        { offenceRepeatedViolence: 'NO' },
+      ],
+      [
+        'requests-to-change-cell',
+        'violence-towards-staff-or-prisoners',
+        'other-indicators',
+        { frequentCellChangeRequests: 'NO' },
+      ],
+      ['other-indicators', 'requests-to-change-cell', 'check-answers', { otherHighRiskIndicators: 'NO' }],
+    ])('links %s back to %s and saves on to %s', async (path, previous, next, body) => {
+      csraService.getReviewForEditing.mockResolvedValue(type4Review())
+      const page = await request(app()).get(`${base}/review-123/${path}`).expect(200)
+      expect(page.text).toContain(`href="${base}/review-123/${previous}"`)
+      expect(page.text).toContain(`href="/prisoner/A1234BC"`)
+      await request(app())
+        .post(`${base}/review-123/${path}`)
+        .type('form')
+        .send({ version: '3', ...body })
+        .expect(302)
+        .expect('Location', `${base}/review-123/${next}`)
+      expect(csraService.updateReviewAnswers).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the question wording, hints and detail labels', async () => {
+      csraService.getReviewForEditing.mockResolvedValue(type4Review())
+      const agent = request.agent(app())
+      const seriousHarm = await agent.get(`${base}/review-123/serious-harm`).expect(200)
+      expect(seriousHarm.text).toMatch(
+        /<h1[^>]*>\s*Is there any evidence that the prisoner wants to seriously harm or kill someone\?\s*<\/h1>/,
+      )
+      expect(seriousHarm.text).toContain('Provide details of the evidence')
+      const strange = await agent.get(`${base}/review-123/strange-or-unusual-behaviour`).expect(200)
+      expect(strange.text).toMatch(/>\s*Provide details\s*</)
+      const paranoid = await agent.get(`${base}/review-123/paranoid-behaviour`).expect(200)
+      expect(paranoid.text).toContain('This must be confirmed by a healthcare assessment.')
+      const increasedRisk = await agent.get(`${base}/review-123/increased-risk-and-vulnerability`).expect(200)
+      expect(increasedRisk.text).toContain(
+        'Has the prisoner said anything that indicates an increased risk when sharing a cell?',
+      )
+      expect(increasedRisk.text).toContain('Provide details of what the prisoner said')
+      expect(increasedRisk.text).toContain('Provide details of why the prisoner is at risk')
+      const violence = await agent.get(`${base}/review-123/violence-towards-staff-or-prisoners`).expect(200)
+      expect(violence.text).toContain(
+        'Including in other establishments or previous custody towards either staff or other prisoners.',
+      )
+      const cellChange = await agent.get(`${base}/review-123/requests-to-change-cell`).expect(200)
+      expect(cellChange.text).toContain('Has the prisoner or their cellmate frequently requested to change cell?')
+    })
+
+    it('shows both errors on the increased risk page and keeps what was entered', async () => {
+      csraService.getReviewForEditing.mockResolvedValue(type4Review())
+      const unanswered = await request(app())
+        .post(`${base}/review-123/increased-risk-and-vulnerability`)
+        .type('form')
+        .send({ version: '3' })
+        .expect(200)
+      expect(unanswered.text).toContain(
+        'Select yes if the prisoner has said anything that indicates an increased risk when sharing a cell',
+      )
+      expect(unanswered.text).toContain('Select yes if the prisoner is significantly vulnerable to assault by others')
+
+      const missingDetails = await request(app())
+        .post(`${base}/review-123/increased-risk-and-vulnerability`)
+        .type('form')
+        .send({ version: '3', likelyToHarmCellmate: 'YES', significantlyVulnerable: 'YES' })
+        .expect(200)
+      expect(missingDetails.text).toContain('Enter details of what the prisoner said')
+      expect(missingDetails.text).toContain('Enter details of why the prisoner is at risk')
+      expect(missingDetails.text).toMatch(/value="YES"[^>]*checked/)
+      expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['serious-harm', 'Select yes if there is any evidence that the prisoner wants to seriously harm or kill someone'],
+      ['strange-or-unusual-behaviour', 'Select yes if any strange or unusual behaviour has been observed'],
+      ['paranoid-behaviour', 'Select yes if there is clinical evidence of paranoid behaviour'],
+      [
+        'violence-towards-staff-or-prisoners',
+        'Select yes if there is evidence of repeated violence towards staff or other prisoners in custody',
+      ],
+      [
+        'requests-to-change-cell',
+        'Select yes if the prisoner or their cellmate has frequently requested to change cell',
+      ],
+    ])('requires %s to be answered', async (path, error) => {
+      csraService.getReviewForEditing.mockResolvedValue(type4Review())
+      const page = await request(app())
+        .post(`${base}/review-123/${path}`)
+        .type('form')
+        .send({ version: '3' })
+        .expect(200)
+      expect(page.text).toContain(error)
+      expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['serious-harm', 'wantsToHarmOrKill', 'Enter details of the evidence'],
+      ['strange-or-unusual-behaviour', 'strangeOrUnusualBehaviour', 'Enter details'],
+      ['paranoid-behaviour', 'clinicalParanoidBehaviour', 'Enter details of the evidence'],
+      ['violence-towards-staff-or-prisoners', 'offenceRepeatedViolence', 'Enter details of the evidence'],
+      ['requests-to-change-cell', 'frequentCellChangeRequests', 'Enter details'],
+    ])('requires details when %s is answered Yes', async (path, field, error) => {
+      csraService.getReviewForEditing.mockResolvedValue(type4Review())
+      const page = await request(app())
+        .post(`${base}/review-123/${path}`)
+        .type('form')
+        .send({ version: '3', [field]: 'YES' })
+        .expect(200)
+      expect(page.text).toContain(error)
+      expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
+    })
+
+    it('does not save details typed before the answer changed to No, and shows saved answers on return', async () => {
+      csraService.getReviewForEditing.mockResolvedValue(type4Review())
+      await request(app())
+        .post(`${base}/review-123/serious-harm`)
+        .type('form')
+        .send({ version: '3', wantsToHarmOrKill: 'NO', wantsToHarmOrKillDetail: 'Typed then changed' })
+        .expect(302)
+      const saved = csraService.updateReviewAnswers.mock.calls[0][5]
+      expect(saved).toMatchObject({ ...type4Answers, wantsToHarmOrKill: false })
+      expect(saved.wantsToHarmOrKillDetail).toBeFalsy()
+
+      csraService.getReviewForEditing.mockResolvedValue(
+        type4Review({ strangeOrUnusualBehaviour: true, strangeOrUnusualBehaviourDetail: 'Saved detail' }),
+      )
+      const page = await request(app()).get(`${base}/review-123/strange-or-unusual-behaviour`).expect(200)
+      expect(page.text).toMatch(/value="YES"[^>]*checked/)
+      expect(page.text).toContain('Saved detail')
+    })
+
+    it('does not show the questions of other review types', async () => {
+      csraService.getReviewForEditing.mockResolvedValue(type4Review())
+      await request(app()).get(`${base}/review-123/murder-and-assisting-suicide`).expect(404)
+      await request(app()).get(`${base}/review-123/likely-to-harm-or-be-harmed`).expect(404)
+      await request(app()).get(`${base}/review-123/repeated-violence`).expect(404)
+    })
+
+    describe('check answers and rating', () => {
+      const saved = `${base}/review-123`
+      const answered: Partial<CsraReviewAnswers> = {
+        evidenceSources: [{ source: 'PNC' }, { source: 'OTHER', details: 'Wing notes' }, { source: 'DPS' }],
+        wantsToHarmOrKill: true,
+        wantsToHarmOrKillDetail: 'Threatened his cellmate',
+        strangeOrUnusualBehaviour: false,
+        clinicalParanoidBehaviour: false,
+        likelyToHarmCellmate: false,
+        significantlyVulnerable: true,
+        significantlyVulnerableDetail: 'Debt',
+        offenceRepeatedViolence: false,
+        frequentCellChangeRequests: false,
+        otherHighRiskIndicators: false,
+      }
+      const rowValues = (html: string) =>
+        [...html.matchAll(/<dd class="govuk-summary-list__value">\s*([\s\S]*?)\s*<\/dd>/g)].map(match => match[1])
+
+      beforeEach(() => csraService.getReviewForEditing.mockResolvedValue(type4Review(answered)))
+
+      it('shows the reason, evidence and all eight answers with links to change them', async () => {
+        const page = await request(app()).get(`${saved}/check-answers`).expect(200)
+        expect(page.text).toMatch(/<h1[^>]*>\s*Check answers before you confirm a CSRA rating\s*<\/h1>/)
+        expect(page.text).toContain(`href="${saved}/other-indicators"`)
+
+        const reason = page.text.slice(
+          page.text.indexOf('data-qa="review-reason"'),
+          page.text.indexOf('data-qa="evidence-sources"'),
+        )
+        expect(rowValues(reason)).toEqual(['Recent change in behaviour or thinking'])
+        expect(reason).not.toContain('Change')
+        expect(rowValues(page.text)[1]).toBe('DPS<br>PNC<br>Other – Wing notes')
+
+        const questionsStart = page.text.indexOf('data-qa="review-questions"')
+        const questions = page.text.slice(questionsStart, page.text.indexOf('</dl>', questionsStart))
+        expect(
+          [...questions.matchAll(/<dt class="govuk-summary-list__key">\s*([\s\S]*?)\s*<\/dt>/g)].map(m => m[1]),
+        ).toEqual([
+          'Is there any evidence that the prisoner wants to seriously harm or kill someone?',
+          'Has any strange or unusual behaviour been observed?',
+          'Is there clinical evidence of paranoid behaviour?',
+          'Has the prisoner said anything that indicates an increased risk when sharing a cell?',
+          'Is the prisoner significantly vulnerable to assault by others?',
+          'Is there evidence of repeated violence towards staff or other prisoners in custody?',
+          'Has the prisoner or their cellmate frequently requested to change cell?',
+          'Are there any other indicators to suggest the prisoner is high risk?',
+        ])
+        expect(rowValues(questions)).toEqual([
+          'Yes – Threatened his cellmate',
+          'No',
+          'No',
+          'No',
+          'Yes – Debt',
+          'No',
+          'No',
+          'No',
+        ])
+        expect([...questions.matchAll(/href="([^"]+)"/g)].map(m => m[1])).toEqual(
+          [
+            'serious-harm',
+            'strange-or-unusual-behaviour',
+            'paranoid-behaviour',
+            'increased-risk-and-vulnerability',
+            'increased-risk-and-vulnerability',
+            'violence-towards-staff-or-prisoners',
+            'requests-to-change-cell',
+            'other-indicators',
+          ].map(path => `${saved}/${path}?returnTo=check-answers`),
+        )
+        expect(page.text).toMatch(new RegExp(`href="${saved}/select-rating"[^>]*>\\s*Continue to rating\\s*<`))
+        expect(page.text).toContain(`href="/prisoner/A1234BC"`)
+      })
+
+      it('redirects to the overview when a question is unanswered', async () => {
+        csraService.getReviewForEditing.mockResolvedValue(
+          type4Review({ ...answered, frequentCellChangeRequests: null }),
+        )
+        await request(app()).get(`${saved}/check-answers`).expect(302).expect('Location', '/prisoner/A1234BC')
+      })
+
+      it('offers all three ratings, with a back link to check answers', async () => {
+        const page = await request(app()).get(`${saved}/select-rating`).expect(200)
+        expect(page.text).toMatch(/<h1[^>]*>\s*Select a CSRA rating\s*<\/h1>/)
+        expect(page.text.match(/name="selectedRating" type="radio"/g)).toHaveLength(3)
+        expect(page.text).toContain(`href="${saved}/check-answers"`)
+        await request(app())
+          .post(`${saved}/select-rating`)
+          .type('form')
+          .send({ selectedRating: 'STANDARD' })
+          .expect(302)
+          .expect('Location', `${saved}/confirm-rating/STANDARD`)
+      })
+    })
+  })
+
+  it('does not show recent change in behaviour questions for other review types', async () => {
+    await request(app()).get(`${base}/review-123/serious-harm`).expect(404)
   })
 
   it('redirects to the reason if no reason was selected', async () => {

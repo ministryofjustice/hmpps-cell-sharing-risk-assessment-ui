@@ -1,7 +1,7 @@
 import request from 'supertest'
 import { appWithAllRoutes, flashProvider, user } from './testutils/appSetup'
 import { Role } from '../utils/roles'
-import { CsraReview, CsraReviewReason } from '../data/csraApiTypes'
+import { CsraReview, CsraReviewAnswers, CsraReviewReason } from '../data/csraApiTypes'
 import { csraRatingLabel } from '../utils/utils'
 
 const prisoner = {
@@ -227,22 +227,29 @@ describe('review rating confirmation', () => {
       ] as CsraReviewReason[]
     ).flatMap(reviewReason => ['STANDARD', 'HIGH_GENERAL', 'HIGH_SPECIFIC'].map(rating => ({ reviewReason, rating }))),
   )('preserves saved answers for $reviewReason when confirming $rating', async ({ reviewReason, rating }) => {
-    const newInformationAnswers =
-      reviewReason === 'NEW_OR_ADDITIONAL_INFORMATION'
-        ? {
-            offenceMurderManslaughter: false,
-            offenceAssistingSuicide: false,
-            offenceSexualAssault: false,
-            offenceRepeatedViolence: false,
-            offencePrejudiceMotivated: false,
-            healthcareIncreasedRisk: false,
-            secureHospitalInpatient: false,
-            otherHighRiskIndicators: false,
-          }
-        : {}
+    const checkedAnswers: Partial<Record<CsraReviewReason, Partial<CsraReviewAnswers>>> = {
+      NEW_OR_ADDITIONAL_INFORMATION: {
+        offenceMurderManslaughter: false,
+        offenceAssistingSuicide: false,
+        offenceSexualAssault: false,
+        offenceRepeatedViolence: false,
+        offencePrejudiceMotivated: false,
+        healthcareIncreasedRisk: false,
+        secureHospitalInpatient: false,
+      },
+      RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING: {
+        wantsToHarmOrKill: false,
+        strangeOrUnusualBehaviour: false,
+        clinicalParanoidBehaviour: false,
+        likelyToHarmCellmate: false,
+        significantlyVulnerable: false,
+        offenceRepeatedViolence: false,
+        frequentCellChangeRequests: false,
+      },
+    }
     const answers = {
       ...review.stages[0].answers,
-      ...newInformationAnswers,
+      ...checkedAnswers[reviewReason],
       reviewReason,
       mdtReviewed: true,
       personalityDisorder: false,

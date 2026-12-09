@@ -24,6 +24,12 @@ describe('review flow config', () => {
       { path: 'healthcare', persistence: 'update' },
       { path: 'special-hospital-or-secure-unit', persistence: 'update' },
       { path: 'personality-disorder', persistence: 'update' },
+      { path: 'serious-harm', persistence: 'update' },
+      { path: 'strange-or-unusual-behaviour', persistence: 'update' },
+      { path: 'paranoid-behaviour', persistence: 'update' },
+      { path: 'increased-risk-and-vulnerability', persistence: 'update' },
+      { path: 'violence-towards-staff-or-prisoners', persistence: 'update' },
+      { path: 'requests-to-change-cell', persistence: 'update' },
       { path: 'other-indicators', persistence: 'update' },
     ])
     expect(reviewSteps[0].step.questions).toEqual([reasonQuestion])
@@ -50,6 +56,15 @@ describe('review flow config', () => {
       ['Is there new information from a healthcare assessment that indicates a change in cell sharing risk?'],
       ['Was the prisoner previously an in-patient at a special hospital or secure unit?'],
       ['Has the prisoner been diagnosed with a personality disorder?'],
+      ['Is there any evidence that the prisoner wants to seriously harm or kill someone?'],
+      ['Has any strange or unusual behaviour been observed?'],
+      ['Is there clinical evidence of paranoid behaviour?'],
+      [
+        'Has the prisoner said anything that indicates an increased risk when sharing a cell?',
+        'Is the prisoner significantly vulnerable to assault by others?',
+      ],
+      ['Is there evidence of repeated violence towards staff or other prisoners in custody?'],
+      ['Has the prisoner or their cellmate frequently requested to change cell?'],
       ['Are there any other indicators to suggest the prisoner is high risk?'],
     ])
 
@@ -101,7 +116,19 @@ describe('review flow config', () => {
     ],
     ['NEW_OR_ADDITIONAL_INFORMATION', false, []],
     ['NEW_OR_ADDITIONAL_INFORMATION', undefined, []],
-    ['RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', true, ['other-indicators']],
+    [
+      'RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING',
+      true,
+      [
+        'serious-harm',
+        'strange-or-unusual-behaviour',
+        'paranoid-behaviour',
+        'increased-risk-and-vulnerability',
+        'violence-towards-staff-or-prisoners',
+        'requests-to-change-cell',
+        'other-indicators',
+      ],
+    ],
     ['RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', false, []],
     ['RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', undefined, []],
   ] as const)(
