@@ -194,7 +194,18 @@ const reviewQuestions = {
       ...detailOptions('of why the prisoner is at risk'),
     },
   ),
-  healthcareIncreasedRisk: new YesNoWithDetailQuestion<CsraReviewAnswers>(
+  healthcareIncreasedRiskType1: new YesNoWithDetailQuestion<CsraReviewAnswers>(
+    'Is there a healthcare assessment which indicates the prisoner is an increased risk?',
+    'healthcareIncreasedRisk',
+    'healthcareIncreasedRiskDetail',
+    {
+      validationMessages: {
+        required: 'Select whether there is a healthcare assessment that indicates the prisoner is an increased risk',
+      },
+      ...detailOptions('of the risk identified in the healthcare assessment'),
+    },
+  ),
+  healthcareIncreasedRiskType3: new YesNoWithDetailQuestion<CsraReviewAnswers>(
     'Is there new information from a healthcare assessment that indicates a change in cell sharing risk?',
     'healthcareIncreasedRisk',
     'healthcareIncreasedRiskDetail',
@@ -291,15 +302,27 @@ const reviewQuestions = {
       ...reviewDetail,
     },
   ),
-  otherHighRiskIndicators: new YesNoWithDetailQuestion<CsraReviewAnswers>(
+  otherHighRiskIndicatorsType1: new YesNoWithDetailQuestion<CsraReviewAnswers>(
+    'Are there any other indicators to suggest the prisoner is high risk?',
+    'otherHighRiskIndicators',
+    'otherHighRiskIndicatorsDetail',
+    {
+      hint: 'This includes officer observation.',
+      validationMessages: {
+        required: 'Select whether there are any other indicators to suggest the prisoner is high risk',
+      },
+      ...detailOptions('of the other risk indicators'),
+    },
+  ),
+  otherHighRiskIndicatorsType3: new YesNoWithDetailQuestion<CsraReviewAnswers>(
     'Are there any other indicators to suggest the prisoner is high risk?',
     'otherHighRiskIndicators',
     'otherHighRiskIndicatorsDetail',
     {
       validationMessages: {
-        required: 'Select yes if there are any other indicators to suggest the prisoner is high risk',
+        required: 'Select whether there are any other indicators to suggest the prisoner is high risk',
       },
-      ...reviewDetail,
+      ...detailOptions('of the other risk indicators'),
     },
   ),
 }
@@ -408,9 +431,14 @@ export const reviewSteps: ReviewStep[] = [
     ]).onlyForType(1),
   },
   {
-    path: 'healthcare',
+    path: 'healthcare-1',
     persistence: 'update',
-    step: reviewQuestionStep([reviewQuestions.healthcareIncreasedRisk]).onlyForType(1, 3),
+    step: reviewQuestionStep([reviewQuestions.healthcareIncreasedRiskType1]).onlyForType(1),
+  },
+  {
+    path: 'healthcare-3',
+    persistence: 'update',
+    step: reviewQuestionStep([reviewQuestions.healthcareIncreasedRiskType3]).onlyForType(3),
   },
   {
     path: 'special-hospital-or-secure-unit',
@@ -455,9 +483,14 @@ export const reviewSteps: ReviewStep[] = [
     step: reviewQuestionStep([reviewQuestions.frequentCellChangeRequests]).onlyForType(4),
   },
   {
-    path: 'other-indicators',
+    path: 'other-indicators-1',
     persistence: 'update',
-    step: reviewQuestionStep([reviewQuestions.otherHighRiskIndicators]).onlyForType(1, 3, 4),
+    step: reviewQuestionStep([reviewQuestions.otherHighRiskIndicatorsType1]).onlyForType(1),
+  },
+  {
+    path: 'other-indicators-3',
+    persistence: 'update',
+    step: reviewQuestionStep([reviewQuestions.otherHighRiskIndicatorsType3]).onlyForType(3, 4),
   },
 ]
 

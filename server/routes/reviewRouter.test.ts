@@ -244,11 +244,33 @@ describe('review journey', () => {
       stages: [{ ...review.stages[0], answers: { ...review.stages[0].answers, mdtReviewed: true } }],
     })
     await request(app())
-      .post(`${base}/review-123/other-indicators`)
+      .post(`${base}/review-123/other-indicators-3`)
       .type('form')
       .send({ version: '3', otherHighRiskIndicators: 'NO' })
       .expect(302)
       .expect('Location', `${base}/review-123/check-answers`)
+  })
+
+  it('navigates through the type 3 healthcare question', async () => {
+    csraService.getReviewForEditing.mockResolvedValue({
+      ...review,
+      stages: [{ ...review.stages[0], answers: { ...review.stages[0].answers, mdtReviewed: true } }],
+    })
+    const agent = request.agent(app())
+    await agent
+      .post(`${base}/review-123/prejudice`)
+      .type('form')
+      .send({ version: '3', offencePrejudiceMotivated: 'NO' })
+      .expect(302)
+      .expect('Location', `${base}/review-123/healthcare-3`)
+    const page = await agent.get(`${base}/review-123/healthcare-3`).expect(200)
+    expect(page.text).toContain(`href="${base}/review-123/prejudice"`)
+    await agent
+      .post(`${base}/review-123/healthcare-3`)
+      .type('form')
+      .send({ version: '3', healthcareIncreasedRisk: 'NO' })
+      .expect(302)
+      .expect('Location', `${base}/review-123/special-hospital-or-secure-unit`)
   })
 
   describe('MDT-reviewed recent change in behaviour or thinking review', () => {
@@ -333,10 +355,10 @@ describe('review journey', () => {
       [
         'requests-to-change-cell',
         'violence-towards-staff-or-prisoners',
-        'other-indicators',
+        'other-indicators-3',
         { frequentCellChangeRequests: 'NO' },
       ],
-      ['other-indicators', 'requests-to-change-cell', 'check-answers', { otherHighRiskIndicators: 'NO' }],
+      ['other-indicators-3', 'requests-to-change-cell', 'check-answers', { otherHighRiskIndicators: 'NO' }],
     ])('links %s back to %s and saves on to %s', async (path, previous, next, body) => {
       csraService.getReviewForEditing.mockResolvedValue(type4Review())
       const page = await request(app()).get(`${base}/review-123/${path}`).expect(200)
@@ -489,7 +511,7 @@ describe('review journey', () => {
       it('shows the reason, evidence and all eight answers with links to change them', async () => {
         const page = await request(app()).get(`${saved}/check-answers`).expect(200)
         expect(page.text).toMatch(/<h1[^>]*>\s*Check answers before you confirm a CSRA rating\s*<\/h1>/)
-        expect(page.text).toContain(`href="${saved}/other-indicators"`)
+        expect(page.text).toContain(`href="${saved}/other-indicators-3"`)
 
         const reason = page.text.slice(
           page.text.indexOf('data-qa="review-reason"'),
@@ -532,7 +554,7 @@ describe('review journey', () => {
             'increased-risk-and-vulnerability',
             'violence-towards-staff-or-prisoners',
             'requests-to-change-cell',
-            'other-indicators',
+            'other-indicators-3',
           ].map(path => `${saved}/${path}?returnTo=check-answers`),
         )
         expect(page.text).toMatch(new RegExp(`href="${saved}/select-rating"[^>]*>\\s*Continue to rating\\s*<`))
@@ -733,9 +755,9 @@ describe('review journey', () => {
       ['prejudice', { offencePrejudiceMotivated: 'NO' }, 'arson'],
       ['arson', { offenceArson: 'NO' }, 'kidnap-hostage'],
       ['kidnap-hostage', { offenceKidnapHostage: 'NO' }, 'likely-to-harm-or-be-harmed'],
-      ['likely-to-harm-or-be-harmed', { likelyToHarmCellmate: 'NO', significantlyVulnerable: 'NO' }, 'healthcare'],
-      ['healthcare', { healthcareIncreasedRisk: 'NO' }, 'other-indicators'],
-      ['other-indicators', { otherHighRiskIndicators: 'NO' }, 'select-rating'],
+      ['likely-to-harm-or-be-harmed', { likelyToHarmCellmate: 'NO', significantlyVulnerable: 'NO' }, 'healthcare-1'],
+      ['healthcare-1', { healthcareIncreasedRisk: 'NO' }, 'other-indicators-1'],
+      ['other-indicators-1', { otherHighRiskIndicators: 'NO' }, 'select-rating'],
     ] as const
     let previous = 'evidence'
     /* eslint-disable no-await-in-loop -- Follow the question journey in page order. */
@@ -753,9 +775,9 @@ describe('review journey', () => {
     /* eslint-enable no-await-in-loop */
     expect(csraService.updateReviewAnswers).toHaveBeenCalledTimes(10)
     const selectRating = await agent.get(`${base}/review-123/select-rating?referrer=reviews-in-progress`).expect(200)
-    expect(selectRating.text).toContain(`href="${base}/review-123/other-indicators?referrer=reviews-in-progress"`)
+    expect(selectRating.text).toContain(`href="${base}/review-123/other-indicators-1?referrer=reviews-in-progress"`)
     const invalidRating = await agent.post(`${base}/review-123/select-rating`).type('form').send({}).expect(200)
-    expect(invalidRating.text).toContain(`href="${base}/review-123/other-indicators"`)
+    expect(invalidRating.text).toContain(`href="${base}/review-123/other-indicators-1"`)
     await agent.get(`${base}/review-123/special-hospital-or-secure-unit`).expect(404)
     await agent.get(`${base}/review-123/personality-disorder`).expect(404)
   })
@@ -847,6 +869,110 @@ describe('review journey', () => {
         ],
       })
       await agent.get(`${base}/review-123/${path}`).expect(404)
+    },
+  )
+
+  it.each([
+    {
+      reason: 'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW',
+      path: 'healthcare-1',
+      otherPath: 'healthcare-3',
+      field: 'healthcareIncreasedRisk',
+      question: 'Is there a healthcare assessment which indicates the prisoner is an increased risk?',
+      required: 'Select whether there is a healthcare assessment that indicates the prisoner is an increased risk',
+      detail: 'of the risk identified in the healthcare assessment',
+    },
+    {
+      reason: 'NEW_OR_ADDITIONAL_INFORMATION',
+      path: 'healthcare-3',
+      otherPath: 'healthcare-1',
+      field: 'healthcareIncreasedRisk',
+      question: 'Is there new information from a healthcare assessment that indicates a change in cell sharing risk?',
+      required:
+        'Select yes if there is new information from a healthcare assessment that indicates a change in cell sharing risk',
+      detail: '',
+    },
+    ...(
+      [
+        ['SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW', 'other-indicators-1', 'other-indicators-3', true],
+        ['NEW_OR_ADDITIONAL_INFORMATION', 'other-indicators-3', 'other-indicators-1', false],
+        ['RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', 'other-indicators-3', 'other-indicators-1', false],
+      ] as const
+    ).map(([reason, path, otherPath, hint]) => ({
+      reason,
+      path,
+      otherPath,
+      field: 'otherHighRiskIndicators',
+      question: 'Are there any other indicators to suggest the prisoner is high risk?',
+      required: 'Select whether there are any other indicators to suggest the prisoner is high risk',
+      detail: 'of the other risk indicators',
+      hint,
+    })),
+  ] as const)(
+    'renders, validates and saves $path for $reason',
+    async ({ reason, path, otherPath, field, question, required, detail, ...options }) => {
+      const answers: CsraReviewAnswers = {
+        reviewReason: reason,
+        evidenceSources: [{ source: 'PNC' }],
+        mdtReviewed: true,
+      }
+      const setAnswers = (saved: CsraReviewAnswers) =>
+        csraService.getReviewForEditing.mockResolvedValue({
+          ...review,
+          stages: [{ ...review.stages[0], answers: saved }],
+        })
+      setAnswers(answers)
+      const agent = request.agent(app())
+      const page = await agent.get(`${base}/review-123/${path}`).expect(200)
+      expect(page.text).toContain(question)
+      expect(page.text).toContain(`Provide details${detail ? ` ${detail}` : ''}`)
+      if ('hint' in options && options.hint) expect(page.text).toContain('This includes officer observation.')
+      else expect(page.text).not.toContain('This includes officer observation.')
+      await agent.get(`${base}/review-123/${otherPath}`).expect(404)
+
+      const missingAnswer = await agent
+        .post(`${base}/review-123/${path}`)
+        .type('form')
+        .send({ version: '3' })
+        .expect(200)
+      expect(missingAnswer.text).toContain(required)
+      const missingDetails = await agent
+        .post(`${base}/review-123/${path}`)
+        .type('form')
+        .send({ version: '3', [field]: 'YES' })
+        .expect(200)
+      expect(missingDetails.text).toContain(`Enter details${detail ? ` ${detail}` : ''}`)
+      expect(csraService.updateReviewAnswers).not.toHaveBeenCalled()
+
+      await agent
+        .post(`${base}/review-123/${path}`)
+        .type('form')
+        .send({ version: '3', [field]: 'YES', [`${field}Detail`]: 'Saved notes' })
+        .expect(302)
+      expect(csraService.updateReviewAnswers).toHaveBeenLastCalledWith(
+        user.username,
+        'A1234BC',
+        'review-123',
+        'LEI',
+        3,
+        expect.objectContaining({ [field]: true, [`${field}Detail`]: 'Saved notes' }),
+      )
+      setAnswers({ ...answers, [field]: true, [`${field}Detail`]: 'Saved notes' })
+      const savedPage = await agent.get(`${base}/review-123/${path}`).expect(200)
+      expect(savedPage.text).toContain('Saved notes')
+      await agent
+        .post(`${base}/review-123/${path}`)
+        .type('form')
+        .send({ version: '3', [field]: 'NO', [`${field}Detail`]: 'Discarded notes' })
+        .expect(302)
+      expect(csraService.updateReviewAnswers).toHaveBeenLastCalledWith(
+        user.username,
+        'A1234BC',
+        'review-123',
+        'LEI',
+        3,
+        expect.objectContaining({ [field]: false, [`${field}Detail`]: null }),
+      )
     },
   )
 
@@ -1918,7 +2044,7 @@ describe('review journey', () => {
       const referrer = '?referrer=reviews-in-progress'
       const changeQuery = '?returnTo=check-answers&amp;referrer=reviews-in-progress'
       expect(page.text).toMatch(/<h1[^>]*>\s*Check answers before you confirm a CSRA rating\s*<\/h1>/)
-      expect(page.text).toContain(`href="${saved}/other-indicators${referrer}"`)
+      expect(page.text).toContain(`href="${saved}/other-indicators-3${referrer}"`)
 
       const reason = page.text.slice(
         page.text.indexOf('data-qa="review-reason"'),
@@ -1953,10 +2079,10 @@ describe('review journey', () => {
           'sexual-assault',
           'repeated-violence',
           'prejudice',
-          'healthcare',
+          'healthcare-3',
           'special-hospital-or-secure-unit',
           'personality-disorder',
-          'other-indicators',
+          'other-indicators-3',
         ].map(path => `${saved}/${path}${changeQuery}`),
       )
       expect(page.text).toContain(`href="${saved}/select-rating${referrer}"`)
