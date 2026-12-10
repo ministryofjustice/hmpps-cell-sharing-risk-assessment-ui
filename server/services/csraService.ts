@@ -192,6 +192,15 @@ export default class CsraService {
     return this.csraApiClient.cancelCsraAssessment(username, { prisonerNumber, assessmentId }, { prisonId })
   }
 
+  cancelCsraReview(
+    username: string,
+    prisonerNumber: string,
+    reviewId: string,
+    prisonId: string,
+  ): Promise<CsraDetailedRating> {
+    return this.csraApiClient.cancelCsraReview(username, { prisonerNumber, reviewId }, { prisonId })
+  }
+
   async submitProvisionalRating(
     username: string,
     prisonerNumber: string,

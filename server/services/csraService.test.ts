@@ -30,6 +30,7 @@ describe('CsraService', () => {
       updateCsraAssessment: jest.fn(),
       startCsraAssessment: jest.fn(),
       cancelCsraAssessment: jest.fn(),
+      cancelCsraReview: jest.fn(),
       submitProvisionalRating: jest.fn(),
       submitFinalRating: jest.fn(),
       getReviewForEditing: jest.fn(),
@@ -44,6 +45,17 @@ describe('CsraService', () => {
 
   afterEach(() => {
     jest.resetAllMocks()
+  })
+
+  it('delegates review cancellation to the API client', async () => {
+    const rating = { finalRating: 'STANDARD' } as CsraDetailedRating
+    csraApiClient.cancelCsraReview.mockResolvedValue(rating)
+    await expect(csraService.cancelCsraReview('AUSER_GEN', 'A1234BC', 'review-123', 'LEI')).resolves.toBe(rating)
+    expect(csraApiClient.cancelCsraReview).toHaveBeenCalledWith(
+      'AUSER_GEN',
+      { prisonerNumber: 'A1234BC', reviewId: 'review-123' },
+      { prisonId: 'LEI' },
+    )
   })
 
   describe('getCurrentRating', () => {

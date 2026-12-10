@@ -174,14 +174,15 @@
             <p class="govuk-body">
               {% if csra.ratingStage == "INTERIM" %}
                 An interim rating has been entered. Complete the review to confirm a final rating.
-              {% elif csra.inProgress %}
-                A review was started by {{ csra.inProgress.startedBy | userDisplayName }} on {{ csra.startedAt | formatDate }}.
               {% else %}
-                Start a review when the prisoner’s risk requires reassessment.
+                Complete the review to confirm a rating.
               {% endif %}
             </p>
-            <a class="govuk-button govuk-!-margin-bottom-0" href="{{ appendReferrers('/prisoner/' + prisoner.prisonerNumber + '/review/' + csra.inProgress.reviewId + '/evidence', referrers) }}" data-qa="start-assessment">
+            <a class="govuk-button govuk-!-margin-bottom-0" href="{{ appendReferrers('/prisoner/' + prisoner.prisonerNumber + '/review/' + csra.inProgress.reviewId + '/evidence', referrers) }}" data-qa="start-review">
               Continue review
+            </a>
+            <a class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0 govuk-!-margin-left-1" href="{{ appendReferrers('/prisoner/' + prisoner.prisonerNumber + '/review/' + csra.inProgress.reviewId + '/confirm-cancellation', referrers) }}" data-qa="cancel-review">
+              Cancel review
             </a>
           {% else %}
             <p class="govuk-body">

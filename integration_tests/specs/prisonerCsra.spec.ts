@@ -146,6 +146,7 @@ test.describe('Prisoner CSRA', () => {
     await expect(prisonerCsraPage.assessmentSection).toBeVisible()
     await expect(prisonerCsraPage.reviewSection).toBeHidden()
     await expect(prisonerCsraPage.noCsra).toBeVisible()
+    await expect(page.getByTestId('cancel-review')).toHaveCount(0)
   })
 
   test('shows an assessment in progress when an unrated assessment has started', async ({ page }) => {
@@ -202,6 +203,7 @@ test.describe('Prisoner CSRA', () => {
     await expect(prisonerCsraPage.assessmentSection).toBeVisible()
     await expect(prisonerCsraPage.reviewSection).toBeVisible()
     await expect(prisonerCsraPage.reviewDueDateSection).toBeHidden()
+    await expect(page.getByTestId('cancel-review')).toHaveCount(0)
   })
 
   test('shows the review due date for a high specific rating', async ({ page }) => {
@@ -270,6 +272,7 @@ test.describe('Prisoner CSRA', () => {
     await expect(prisonerCsraPage.assessmentSection).toBeHidden()
     await expect(prisonerCsraPage.reviewSection).toBeHidden()
     await expect(prisonerCsraPage.reviewDueDateSection).toBeVisible()
+    await expect(page.getByTestId('cancel-review')).toHaveCount(0)
   })
 
   test('hides assessment and review sections when the prison is disabled', async ({ page }) => {
@@ -299,6 +302,7 @@ test.describe('Prisoner CSRA', () => {
     await expect(prisonerCsraPage.assessmentSection).toBeHidden()
     await expect(prisonerCsraPage.reviewSection).toBeHidden()
     await expect(prisonerCsraPage.reviewDueDateSection).toBeVisible()
+    await expect(page.getByTestId('cancel-review')).toHaveCount(0)
   })
 
   test('shows a review in progress for a standard rating', async ({ page }) => {
@@ -319,6 +323,10 @@ test.describe('Prisoner CSRA', () => {
       '/prisoner/A1234BC/review/review-123/evidence',
     )
     await expect(prisonerCsraPage.assessmentSection).toBeHidden()
+    await expect(page.getByTestId('cancel-review')).toHaveAttribute(
+      'href',
+      '/prisoner/A1234BC/review/review-123/confirm-cancellation',
+    )
   })
 
   test('shows a review in progress for an interim high general rating', async ({ page }) => {
@@ -338,6 +346,10 @@ test.describe('Prisoner CSRA', () => {
       '/prisoner/A1234BC/review/review-123/evidence',
     )
     await expect(prisonerCsraPage.reviewDueDateSection).toBeVisible()
+    await expect(page.getByTestId('cancel-review')).toHaveAttribute(
+      'href',
+      '/prisoner/A1234BC/review/review-123/confirm-cancellation',
+    )
   })
 
   test('shows an existing review comment for a standard rating', async ({ page }) => {
