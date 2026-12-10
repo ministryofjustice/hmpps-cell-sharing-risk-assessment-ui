@@ -1,0 +1,19 @@
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+
+{% macro csraReviewSummary(params) %}
+  <div class="govuk-grid-row govuk-!-margin-top-5 csra-review-summary">
+    <div class="govuk-grid-column-two-thirds">
+      <h2 class="govuk-heading-m">Review reason</h2>
+      {{ govukSummaryList({ rows: params.reasonRows, classes: "csra-review-reason", attributes: { "data-qa": "review-reason" } }) }}
+
+      <h2 class="govuk-heading-m">Evidence sources containing supporting information</h2>
+      {{ govukSummaryList({ rows: params.evidenceRows, attributes: { "data-qa": "evidence-sources" } }) }}
+
+      {% if params.questionRows.length %}
+        <h2 class="govuk-heading-m">Review questions</h2>
+        {{ govukSummaryList({ rows: params.questionRows, attributes: { "data-qa": "review-questions" } }) }}
+      {% endif %}
+
+    </div>
+  </div>
+{% endmacro %}

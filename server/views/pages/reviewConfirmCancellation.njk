@@ -1,0 +1,43 @@
+{% extends "../partials/layout.njk" %}
+{% from "../macros/csraReviewSummary.njk" import csraReviewSummary %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% set pageTitle = applicationName + " - " + title %}
+{% set headingColumnWidth = "two-thirds" %}
+{% set headingBannerFullWidth = true %}
+
+{% block headingBanner %}
+  {% include "../partials/compactPrisonerBanner.njk" %}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <p class="govuk-body">The following information will be removed. You can start a new review for this prisoner after cancelling.</p>
+    </div>
+  </div>
+
+  {{ csraReviewSummary({
+    reasonRows: reasonRows,
+    evidenceRows: evidenceRows,
+    questionRows: questionRows
+  }) }}
+
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <form method="post" action>
+        <input type="hidden" name="_csrf" value="{{ csrfToken }}" />
+        {{ govukRadios({
+          name: "confirmCancel",
+          idPrefix: "confirmCancel",
+          fieldset: { legend: { text: "Are you sure you want to cancel this review?", classes: "govuk-fieldset__legend--m" } },
+          errorMessage: validationErrors.confirmCancel,
+          items: [{ value: "yes", text: "Yes" }, { value: "no", text: "No" }]
+        }) }}
+        {{ govukButton({ text: "Continue", preventDoubleClick: true, attributes: { "data-qa": "cancel-review-button" } }) }}
+      </form>
+      <p class="govuk-body"><a class="govuk-link" href="{{ cancelLink }}">Cancel</a></p>
+    </div>
+  </div>
+{% endblock %}

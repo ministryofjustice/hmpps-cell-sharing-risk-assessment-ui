@@ -30,6 +30,29 @@ const evidenceSourcesHtml = (answers: CsraReviewAnswers) =>
     )
     .join('<br>')
 
+export function reviewSummaryRows(answers: CsraReviewAnswers) {
+  return {
+    reasonRows: [
+      {
+        key: { text: 'Reason' },
+        value: { text: reasonQuestion.items.find(item => item.value === answers.reviewReason)?.text },
+      },
+    ],
+    evidenceRows: [
+      {
+        key: { text: 'Evidence source' },
+        value: { html: evidenceSourcesHtml(answers) },
+      },
+    ],
+    questionRows: reviewQuestionAnswers(answers).map(({ question, answer, detail }) => {
+      let text = 'Not answered'
+      if (answer === true) text = `Yes – ${detail}`
+      else if (answer === false) text = 'No'
+      return { key: { text: question }, value: { text } }
+    }),
+  }
+}
+
 export default function reviewCheckAnswersController({ csraService }: Pick<Services, 'csraService'>): RequestHandler {
   return async (req, res) => {
     const { prisonerNumber } = res.locals.prisoner
@@ -58,24 +81,13 @@ export default function reviewCheckAnswersController({ csraService }: Pick<Servi
       reviewSteps.map(item => item.step),
     )
 
+    const summary = reviewSummaryRows(answers)
     res.render('pages/reviewCheckAnswers', {
       title: 'Check answers before you confirm a CSRA rating',
-      reasonRows: [
-        {
-          key: { text: 'Reason' },
-          value: { text: reasonQuestion.items.find(item => item.value === answers.reviewReason)?.text },
-        },
-      ],
-      evidenceRows: [
-        {
-          key: { text: 'Evidence source' },
-          value: { html: evidenceSourcesHtml(answers) },
-          actions: changeLink('evidence', 'evidence sources'),
-        },
-      ],
-      questionRows: reviewQuestionAnswers(answers).map(({ path, question, answer, detail }) => ({
-        key: { text: question },
-        value: { text: answer ? `Yes – ${detail}` : 'No' },
+      ...summary,
+      evidenceRows: summary.evidenceRows.map(row => ({ ...row, actions: changeLink('evidence', 'evidence sources') })),
+      questionRows: reviewQuestionAnswers(answers).map(({ path, question }, index) => ({
+        ...summary.questionRows[index],
         actions: changeLink(path, question),
       })),
       backLink: appendReferrers(`${base}/${reviewSteps[lastStep.stepId].path}`, refs),
