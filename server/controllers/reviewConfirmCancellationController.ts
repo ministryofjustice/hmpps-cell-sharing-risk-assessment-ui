@@ -13,6 +13,7 @@ export default function reviewConfirmCancellationController({
     const { prisonerNumber } = res.locals.prisoner
     const reviewId = reviewIdParam(req)
     const review = await loadEditableReview(csraService, res, reviewId)
+    if (review.interimResult) throw Conflict('A review with an interim rating cannot be cancelled')
     const refs = referrerStack(req.query.referrer)
     const overview = appendReferrers(`/prisoner/${prisonerNumber}`, refs)
     let validationErrors

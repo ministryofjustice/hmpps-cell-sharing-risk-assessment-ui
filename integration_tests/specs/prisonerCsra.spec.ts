@@ -346,10 +346,7 @@ test.describe('Prisoner CSRA', () => {
       '/prisoner/A1234BC/review/review-123/evidence',
     )
     await expect(prisonerCsraPage.reviewDueDateSection).toBeVisible()
-    await expect(page.getByTestId('cancel-review')).toHaveAttribute(
-      'href',
-      '/prisoner/A1234BC/review/review-123/confirm-cancellation',
-    )
+    await expect(page.getByTestId('cancel-review')).toHaveCount(0)
   })
 
   test('shows an existing review comment for a standard rating', async ({ page }) => {

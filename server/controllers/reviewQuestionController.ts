@@ -164,7 +164,11 @@ export default function reviewQuestionController({ csraService }: Dependencies) 
     let backLink = prisonerUrl
     if (persistence === 'stage-reason') {
       backLink = savedAnswers ? base : prisonerUrl
-    } else if (previousPath && !(review && previousPath === reasonStep.path)) {
+    } else if (
+      previousPath &&
+      !(review && previousPath === reasonStep.path) &&
+      !(review?.interimResult && previousPath === 'multidisciplinary-team-review')
+    ) {
       backLink = `${base}/${previousPath}`
     }
     if (review && persistence !== 'stage-reason' && req.query.returnTo === RETURN_TO_CHECK_ANSWERS) {
