@@ -31,10 +31,10 @@ const [type3, type4] = [
       ['sexual-assault', 'offenceSexualAssault'],
       ['repeated-violence', 'offenceRepeatedViolence'],
       ['prejudice', 'offencePrejudiceMotivated'],
-      ['healthcare', 'healthcareIncreasedRisk'],
+      ['healthcare-3', 'healthcareIncreasedRisk'],
       ['special-hospital-or-secure-unit', 'secureHospitalInpatient'],
       ['personality-disorder', 'personalityDisorder'],
-      ['other-indicators', 'otherHighRiskIndicators'],
+      ['other-indicators-3', 'otherHighRiskIndicators'],
     ],
   },
   {
@@ -48,7 +48,7 @@ const [type3, type4] = [
       ['increased-risk-and-vulnerability', 'likelyToHarmCellmate', 'significantlyVulnerable'],
       ['violence-towards-staff-or-prisoners', 'offenceRepeatedViolence'],
       ['requests-to-change-cell', 'frequentCellChangeRequests'],
-      ['other-indicators', 'otherHighRiskIndicators'],
+      ['other-indicators-3', 'otherHighRiskIndicators'],
     ],
   },
 ]
@@ -372,10 +372,10 @@ test('type 3: complete a review straight to a final rating', async ({ page }) =>
   await answerQuestion(page, 'sexual-assault', { offenceSexualAssault: 'NO' })
   await answerQuestion(page, 'repeated-violence', { offenceRepeatedViolence: 'NO' })
   await answerQuestion(page, 'prejudice', { offencePrejudiceMotivated: 'NO' })
-  await answerQuestion(page, 'healthcare', { healthcareIncreasedRisk: 'NO' })
+  await answerQuestion(page, 'healthcare-3', { healthcareIncreasedRisk: 'NO' })
   await answerQuestion(page, 'special-hospital-or-secure-unit', { secureHospitalInpatient: 'NO' })
   await answerQuestion(page, 'personality-disorder', { personalityDisorder: 'NO' })
-  await answerQuestion(page, 'other-indicators', { otherHighRiskIndicators: 'NO' })
+  await answerQuestion(page, 'other-indicators-3', { otherHighRiskIndicators: 'NO' })
 
   await expect(page).toHaveURL(`${base}/check-answers`)
   await expect(page.getByTestId('review-questions').locator('.govuk-summary-list__row')).toHaveCount(9)
@@ -420,10 +420,10 @@ test('type 3: continue an interim review to a final rating', async ({ page }) =>
   await answerQuestion(page, 'sexual-assault', { offenceSexualAssault: 'NO' })
   await answerQuestion(page, 'repeated-violence', { offenceRepeatedViolence: 'NO' })
   await answerQuestion(page, 'prejudice', { offencePrejudiceMotivated: 'NO' })
-  await answerQuestion(page, 'healthcare', { healthcareIncreasedRisk: 'NO' })
+  await answerQuestion(page, 'healthcare-3', { healthcareIncreasedRisk: 'NO' })
   await answerQuestion(page, 'special-hospital-or-secure-unit', { secureHospitalInpatient: 'NO' })
   await answerQuestion(page, 'personality-disorder', { personalityDisorder: 'NO' })
-  await answerQuestion(page, 'other-indicators', { otherHighRiskIndicators: 'NO' })
+  await answerQuestion(page, 'other-indicators-3', { otherHighRiskIndicators: 'NO' })
 
   await expect(page).toHaveURL(`${base}/check-answers`)
   await expect(page.getByTestId('review-questions').locator('.govuk-summary-list__row')).toHaveCount(9)
@@ -470,7 +470,7 @@ test('type 4: complete a review straight to a final rating', async ({ page }) =>
   })
   await answerQuestion(page, 'violence-towards-staff-or-prisoners', { offenceRepeatedViolence: 'NO' })
   await answerQuestion(page, 'requests-to-change-cell', { frequentCellChangeRequests: 'NO' })
-  await answerQuestion(page, 'other-indicators', { otherHighRiskIndicators: 'NO' })
+  await answerQuestion(page, 'other-indicators-3', { otherHighRiskIndicators: 'NO' })
 
   await expect(page).toHaveURL(`${base}/check-answers`)
   await expect(page.getByTestId('review-questions').locator('.govuk-summary-list__row')).toHaveCount(8)
@@ -538,7 +538,7 @@ test('type 4: continue an interim review to a final rating', async ({ page }) =>
   })
   await answerQuestion(page, 'violence-towards-staff-or-prisoners', { offenceRepeatedViolence: 'NO' })
   await answerQuestion(page, 'requests-to-change-cell', { frequentCellChangeRequests: 'NO' })
-  await answerQuestion(page, 'other-indicators', { otherHighRiskIndicators: 'NO' })
+  await answerQuestion(page, 'other-indicators-3', { otherHighRiskIndicators: 'NO' })
 
   await expect(page).toHaveURL(`${base}/check-answers`)
   await expect(page.getByTestId('review-questions').locator('.govuk-summary-list__row')).toHaveCount(8)
