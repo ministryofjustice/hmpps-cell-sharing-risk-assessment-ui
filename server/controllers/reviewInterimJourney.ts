@@ -17,8 +17,11 @@ export const isInterimReason = (reason: unknown): reason is CsraReviewReason =>
 export function currentAnswers(review: CsraReview) {
   const final = review.stages.find(stage => stage.stage === 'FINAL')
   const interim = review.stages.find(stage => stage.stage === 'INTERIM')
+  const saved = final?.answers ?? interim?.answers ?? { reviewReason: null, evidenceSources: [] }
+  const reason = saved.reviewReason ?? interim?.answers.reviewReason ?? null
   return {
-    answers: final?.answers ?? interim?.answers ?? { reviewReason: null, evidenceSources: [] },
+    answers:
+      review.interimResult && isInterimReason(reason) ? { ...saved, reviewReason: reason, mdtReviewed: true } : saved,
     version: final?.version ?? 1,
   }
 }

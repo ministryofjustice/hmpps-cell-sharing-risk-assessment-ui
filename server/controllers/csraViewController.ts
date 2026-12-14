@@ -53,14 +53,16 @@ export default function csraViewController({
         finalOffenceEvidenceMap = getOffenceEvidenceMap(finalAssessmentAnswers)
       }
 
-      if (detailedRating.provisionalRating) {
+      const showProvisionalAssessment =
+        detailedRating.provisionalRating && !(detailedRating.assessmentType === 'REVIEW' && detailedRating.finalRating)
+      if (showProvisionalAssessment) {
         provisionalAssessmentAnswers = getAnswersFromAssessmentStage(detailedRating, 'PROVISIONAL')
         if (provisionalAssessmentAnswers) {
           provisionalOffenceEvidenceMap = getOffenceEvidenceMap(provisionalAssessmentAnswers)
         }
       }
 
-      if (detailedRating.provisionalRating === 'HIGH_SPECIFIC') {
+      if (showProvisionalAssessment && detailedRating.provisionalRating === 'HIGH_SPECIFIC') {
         let toDate = new Date().toISOString()
         if (detailedRating.finalDate && detailedRating.finalTime) {
           toDate = `${detailedRating.finalDate}T${detailedRating.finalTime}`

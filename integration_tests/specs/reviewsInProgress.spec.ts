@@ -28,7 +28,7 @@ test.describe('Reviews in progress', () => {
     await expect(table).toContainText('A9354JF')
     await expect(table).toContainText('Sue Carter on Friday 3 July 2026')
     await expect(table).toContainText('Continue review')
-    await expect(table).toContainText('Cancel review')
+    await expect(table).not.toContainText('Cancel review')
   })
 
   test('does not show continue/cancel review actions when user does not have the role', async ({ page }) => {

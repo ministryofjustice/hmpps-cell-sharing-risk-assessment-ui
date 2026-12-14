@@ -176,7 +176,7 @@
       </p>
     {% endif %}
 
-    {% if provisionalRatingDate %}
+    {% if provisionalRatingDate and (not isReview or isLegacy or not review.finalRating) %}
       <p class="govuk-body csra-review__comment">
         <strong>{{ provisionalRatingLabel }}:</strong><br>
         {{ provisionalRatingComment or "No " + provisionalRatingLabel | lower + " entered." }}

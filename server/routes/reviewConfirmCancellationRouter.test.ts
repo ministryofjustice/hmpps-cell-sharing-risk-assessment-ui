@@ -47,6 +47,12 @@ describe('review cancellation', () => {
     flashProvider.mockReturnValue([])
   })
 
+  it.each(['get', 'post'] as const)('does not allow %s cancellation after an interim rating', async method => {
+    csraService.getReviewForEditing.mockResolvedValue({ ...review, interimResult: 'HIGH_GENERAL' })
+    await request(app())[method](url).send({ confirmCancel: 'yes' }).expect(409)
+    expect(csraService.cancelCsraReview).not.toHaveBeenCalled()
+  })
+
   it('shows an incomplete review summary without Change links and a confirmation form', async () => {
     const page = await request(app()).get(`${url}?referrer=reviews-in-progress`).expect(200)
     expect(page.text).toContain('Confirm cancellation')

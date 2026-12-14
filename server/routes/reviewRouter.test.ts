@@ -98,6 +98,39 @@ describe('review journey', () => {
     flashProvider.mockReturnValue([])
   })
 
+  it.each([
+    ['NEW_OR_ADDITIONAL_INFORMATION', 'murder-and-assisting-suicide'],
+    ['RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', 'serious-harm'],
+  ] as const)('continues an interim %s review through its questions', async (reviewReason, firstQuestion) => {
+    const interimReview: CsraReview = {
+      ...review,
+      interimResult: 'HIGH_GENERAL',
+      stages: [
+        { stage: 'INTERIM', version: 1, answers: { reviewReason, evidenceSources: [], mdtReviewed: false } },
+        { stage: 'FINAL', version: 4, answers: { reviewReason: null, evidenceSources: [] } },
+      ],
+    }
+    csraService.getReviewForEditing.mockResolvedValue(interimReview)
+    const agent = request.agent(app())
+    const saved = `${base}/review-123`
+    await agent.get(saved).expect(302).expect('Location', `${saved}/evidence`)
+    const evidence = await agent.get(`${saved}/evidence`).expect(200)
+    expect(evidence.text).toContain('href="/prisoner/A1234BC"')
+    await agent
+      .post(`${saved}/evidence`)
+      .type('form')
+      .send({ version: '4', evidenceSources: 'PNC' })
+      .expect(302)
+      .expect('Location', `${saved}/${firstQuestion}`)
+    expect(csraService.startCsraReview).not.toHaveBeenCalled()
+    expect(csraService.updateReviewAnswers).toHaveBeenCalledWith(user.username, 'A1234BC', 'review-123', 'LEI', 4, {
+      reviewReason,
+      evidenceSources: [{ source: 'PNC' }],
+      mdtReviewed: true,
+    })
+    expect(interimReview.stages[0].answers.mdtReviewed).toBe(false)
+  })
+
   it('only creates a review when valid evidence and the selected reason are submitted together', async () => {
     const agent = request.agent(app())
     const reasonPage = await agent.get(`${base}/reason`)
