@@ -1,5 +1,17 @@
+import nunjucks from 'nunjucks'
 import type { CsraDetailedRating } from '../data/csraApiTypes'
 import csraViewController from './csraViewController'
+
+nunjucks.configure(
+  [
+    'server/views',
+    'node_modules/govuk-frontend/dist/',
+    'node_modules/govuk-frontend/dist/components/',
+    'node_modules/@ministryofjustice/frontend/',
+    'node_modules/@ministryofjustice/frontend/moj/components/',
+  ],
+  { autoescape: true },
+)
 
 const ASSESSMENT_ID = 'assessment-123'
 

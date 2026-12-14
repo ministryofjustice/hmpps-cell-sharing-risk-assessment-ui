@@ -60,10 +60,64 @@ test.describe('Prisoner CSRA view', () => {
     await page.goto(`/prisoner/${prisoner.prisonerNumber}/csra/${assessmentId}/view`)
 
     const viewPage = await PrisonerCsraViewPage.verifyOnPage(page)
-    await expect(page.getByText('High risk – specific', { exact: true })).toBeVisible()
+    await expect(page.locator('.risk-badge')).toContainText('HIGH RISK SPECIFIC')
+    await expect(page.locator('.risk-badge')).toHaveClass(/risk-badge--high/)
     await expect(viewPage.returnButton).toHaveText('Return to CSRA overview')
     await viewPage.returnButton.click()
     await expect(page).toHaveURL(`/prisoner/${prisoner.prisonerNumber}`)
+  })
+
+  test('shows a provisional rating badge on one line', async ({ page }) => {
+    await stubViewPage(page, {
+      provisional: true,
+      provisionalRating: 'HIGH_GENERAL',
+      stages: [
+        {
+          stage: 'PROVISIONAL',
+          prisonId: 'LEI',
+          version: 1,
+          offenceEvidence: [],
+          riskTo: [],
+          vulnerabilities: [],
+        },
+      ],
+    })
+
+    await page.goto(`/prisoner/${prisoner.prisonerNumber}/csra/${assessmentId}/view`)
+
+    const ratingBadge = page.locator('.risk-badge')
+    await expect(ratingBadge).toContainText('HIGH RISK GENERAL (PROVISIONAL)')
+    await expect(ratingBadge.locator('br')).toHaveCount(0)
+  })
+
+  test('badges the legacy approved result but leaves the calculated result as text', async ({ page }) => {
+    await stubViewPage(page, {
+      stages: [],
+      legacy: {
+        level: 'HI',
+        approvalStatus: 'APPROVED',
+        calculatedResult: 'STANDARD',
+        overrideResult: null,
+        approvedResult: 'HI',
+        assessmentComment: null,
+        approvalCommitteeComment: null,
+        approvalComment: null,
+        approvalDate: null,
+        assessmentCommittee: null,
+        approvalCommittee: null,
+        nextReviewDate: null,
+        questions: [],
+      },
+    })
+
+    await page.goto(`/prisoner/${prisoner.prisonerNumber}/csra/${assessmentId}/view`)
+
+    const approvedResult = page.locator('.govuk-summary-list__row').filter({ hasText: 'Approved result' })
+    const calculatedResult = page.locator('.govuk-summary-list__row').filter({ hasText: 'Calculated result' })
+    await expect(approvedResult.locator('.risk-badge')).toContainText('HIGH RISK')
+    await expect(approvedResult.locator('.risk-badge')).toHaveClass(/risk-badge--very-high/)
+    await expect(calculatedResult).toContainText('Standard')
+    await expect(calculatedResult.locator('.risk-badge')).toHaveCount(0)
   })
 
   test('returns to CSRA history when reached from the history page', async ({ page }) => {

@@ -1,5 +1,17 @@
+import nunjucks from 'nunjucks'
 import type { CsraAssessmentStageAnswers, CsraDetailedRating } from '../data/csraApiTypes'
 import { createLegacyQuestionsRows, createSummaryRows } from './csraReviewSummaryRows'
+
+nunjucks.configure(
+  [
+    'server/views',
+    'node_modules/govuk-frontend/dist/',
+    'node_modules/govuk-frontend/dist/components/',
+    'node_modules/@ministryofjustice/frontend/',
+    'node_modules/@ministryofjustice/frontend/moj/components/',
+  ],
+  { autoescape: true },
+)
 
 describe('createSummaryRows', () => {
   const detailedRating: CsraDetailedRating = {
@@ -32,7 +44,12 @@ describe('createSummaryRows', () => {
         userDisplayNames: new Map([['USER1', 'Jane Doe']]),
       }),
     ).toEqual([
-      { key: { text: 'Rating' }, value: { text: 'High risk – specific' } },
+      {
+        key: { text: 'Rating' },
+        value: {
+          html: '<span class="moj-badge risk-badge risk-badge--high"><strong>HIGH RISK</strong> SPECIFIC</span>',
+        },
+      },
       { key: { text: 'Risk to' }, value: { html: '<p>Other - Specific detail</p>' } },
       { key: { text: 'Vulnerable due to' }, value: { html: '<p>Mental health</p>' } },
       { key: { text: 'Assessment comment' }, value: { text: 'Assessment note' } },
@@ -94,7 +111,10 @@ describe('createSummaryRows', () => {
         userDisplayNames: new Map([['USER2', 'Jane Doe']]),
       }),
     ).toEqual([
-      { key: { text: 'Approved result' }, value: { text: 'High' } },
+      {
+        key: { text: 'Approved result' },
+        value: { html: '<span class="moj-badge risk-badge risk-badge--very-high"><strong>HIGH RISK</strong></span>' },
+      },
       { key: { text: 'Approval comments' }, value: { text: 'Approval note' } },
       { key: { text: 'Approved by' }, value: { text: 'Approval committee' } },
       { key: { text: 'Approval date' }, value: { text: '7 September 2026' } },
@@ -134,7 +154,10 @@ describe('createSummaryRows', () => {
       userDisplayNames: new Map(),
     })
 
-    expect(rows).toContainEqual({ key: { text: 'Approved result' }, value: { text: 'High' } })
+    expect(rows).toContainEqual({
+      key: { text: 'Approved result' },
+      value: { html: '<span class="moj-badge risk-badge risk-badge--very-high"><strong>HIGH RISK</strong></span>' },
+    })
     expect(rows).toContainEqual({ key: { text: 'Calculated result' }, value: { text: 'Medium' } })
     expect(rows).toContainEqual({ key: { text: 'Override result' }, value: { text: 'Low' } })
     expect(rows.map(summaryRow => summaryRow.key.text)).not.toContain('Override reason')
@@ -202,7 +225,12 @@ describe('createSummaryRows', () => {
         userDisplayNames: new Map([['USER2', 'Jane Doe']]),
       }),
     ).toEqual([
-      { key: { text: 'Rating' }, value: { text: 'High risk – general (provisional)' } },
+      {
+        key: { text: 'Rating' },
+        value: {
+          html: '<span class="moj-badge risk-badge risk-badge--very-high"><strong>HIGH RISK</strong> GENERAL (PROVISIONAL)</span>',
+        },
+      },
       { key: { text: 'Assessment comment' }, value: { text: 'Provisional note' } },
       { key: { text: 'Completed by' }, value: { text: 'Jane Doe' } },
     ])
@@ -212,7 +240,12 @@ describe('createSummaryRows', () => {
         userDisplayNames: new Map(),
       }),
     ).toEqual([
-      { key: { text: 'Rating' }, value: { text: 'High risk – specific' } },
+      {
+        key: { text: 'Rating' },
+        value: {
+          html: '<span class="moj-badge risk-badge risk-badge--high"><strong>HIGH RISK</strong> SPECIFIC</span>',
+        },
+      },
       { key: { text: 'Assessment comment' }, value: { text: 'Not entered' } },
       { key: { text: 'Next review due by' }, value: { text: 'Thursday 10 September 2026' } },
       { key: { text: 'Completed by' }, value: { text: 'Unknown' } },

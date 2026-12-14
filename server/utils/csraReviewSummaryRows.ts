@@ -2,6 +2,7 @@ import { escape } from 'lodash-es'
 import type { CsraAssessmentStageAnswers, CsraDetailedRating, CsraReviewQuestion } from '../data/csraApiTypes'
 import { csraRiskToCategoryLabelMap, csraVulnerabilityCategoryLabelMap } from '../data/csraApiTypes'
 import { csraLevelLabel, csraRatingLabel, formatDate, formatDayMonthYear } from './utils'
+import renderMacro from './renderMacro'
 
 /** A row in a govukSummaryList. */
 export interface SummaryRow {
@@ -32,6 +33,9 @@ const row = (key: string, value: string): SummaryRow => ({ key: { text: key }, v
 
 const htmlRow = (key: string, value: string): SummaryRow => ({ key: { text: key }, value: { html: value } })
 
+const renderRiskBadge = (rating: string, ratingStage?: string): string =>
+  renderMacro('macros/riskBadge', 'riskBadge', { rating, ratingStage, splitterHtml: ' ' }).trim()
+
 /**
  * The first four populated summary rows for a migrated NOMIS review.
  *
@@ -52,7 +56,9 @@ export const buildLegacyReviewRows = (
   // NOMIS shows the whole approval block or none of it, keyed off whether a level was approved at all.
   if (legacy?.approvalStatus === 'APPROVED') {
     rows.push(
-      row('Approved result', csraLevelLabel(legacy.level)),
+      legacy.level
+        ? htmlRow('Approved result', renderRiskBadge(legacy.level))
+        : row('Approved result', csraLevelLabel(legacy.level)),
       row('Approval comments', legacy.approvalCommitteeComment || 'No approval comments entered'),
       row('Approved by', legacy.approvalCommittee?.name || NOT_ENTERED),
       row('Approval date', formatDate(legacy.approvalDate) || NOT_ENTERED),
@@ -131,7 +137,9 @@ export const createSummaryRows = ({
   const rating = isProvisional ? detailedRating.provisionalRating : detailedRating.finalRating
 
   return [
-    row('Rating', csraRatingLabel(rating, isProvisional ? 'PROVISIONAL' : null)),
+    rating
+      ? htmlRow('Rating', renderRiskBadge(rating, isProvisional ? 'PROVISIONAL' : undefined))
+      : row('Rating', csraRatingLabel(rating, isProvisional ? 'PROVISIONAL' : null)),
     assessmentAnswers?.riskTo?.length ? htmlRow('Risk to', riskToHtml) : null,
     assessmentAnswers?.vulnerabilities?.length ? htmlRow('Vulnerable due to', vulnerabilitiesHtml) : null,
     row('Assessment comment', assessmentComment || NOT_ENTERED),
