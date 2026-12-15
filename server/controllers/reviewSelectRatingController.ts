@@ -5,7 +5,7 @@ import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 import { currentAnswers } from './reviewInterimJourney'
 import {
   isReadyToCheckAnswers,
-  mandatoryHighGeneralAnswers,
+  highGeneralAnswers,
   reviewCompletionPath,
   reviewSteps,
 } from '../lib/transactionFlow/reviewConfig'
@@ -41,7 +41,8 @@ export default function reviewSelectRatingController({ csraService }: Dependenci
       res.redirect(checkAnswersLink)
       return
     }
-    const mandatoryHighGeneral = mandatoryHighGeneralAnswers(answers).length > 0
+    const hasHighGeneralAnswers = highGeneralAnswers(answers).length > 0
+    const mandatoryHighGeneral = hasHighGeneralAnswers && answers.reviewReason === 'NEW_OR_ADDITIONAL_INFORMATION'
     const allowedRatings: Rating[] = mandatoryHighGeneral ? ['HIGH_GENERAL'] : ratings
 
     const sessionKey = `${prisonerNumber}:${reviewId}`
@@ -64,7 +65,8 @@ export default function reviewSelectRatingController({ csraService }: Dependenci
     res.render('pages/csraSelectRating', {
       isReview: true,
       isShortTermReview: answers.reviewReason === 'SHORT_TERM_HIGH_RISK_REVIEW',
-      isHighGeneral: mandatoryHighGeneral,
+      reviewReason: answers.reviewReason,
+      isHighGeneral: hasHighGeneralAnswers,
       assessmentAnswers: answers,
       csra,
       selectedRating,

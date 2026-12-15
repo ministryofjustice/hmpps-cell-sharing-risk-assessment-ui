@@ -3,6 +3,7 @@
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
 {% from "govuk/components/radios/macro.njk" import govukRadios %}
+{% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
 {% from "moj/components/ticket-panel/macro.njk" import mojTicketPanel %}
 
 {% set prisonerName = (prisoner.firstName + " " + prisoner.lastName) | convertToTitleCase %}
@@ -34,7 +35,7 @@
             <input type="hidden" name="referrer" value="{{ key }}">
           {% endfor %}
 
-          {% if isHighGeneral or isProvisional %}
+          {% if (isHighGeneral and (not isReview or reviewReason === 'NEW_OR_ADDITIONAL_INFORMATION')) or isProvisional %}
             {% set highGeneralValue = 'HIGH_GENERAL' %}
             {% set highGeneralLabel = highGeneralValue | csraRatingLabel('PROVISIONAL' if isProvisional) %}
 
@@ -51,7 +52,7 @@
               }]
             }) }}
 
-            {% if isHighGeneral %}
+            {% if isHighGeneral and (not isReview or reviewReason === 'NEW_OR_ADDITIONAL_INFORMATION') %}
               <p>
                 The rating must be {{ highGeneralLabel | lower }} and the prisoner must not share a cell.
               </p>
@@ -122,6 +123,10 @@
                 html: "This prisoner does not have a current CSRA rating." if not csra or not currentRating else "Their current CSRA rating is " + currentRating | csraRatingLabel(csra.ratingStage) + ".",
                 classes: 'govuk-!-margin-top-0'
               }) }}
+            {% endif %}
+
+            {% if isReview and isHighGeneral %}
+              {{ govukWarningText({ text: 'Based on their offence history, the prisoner must be high risk – general until the offender manager provides evidence that risk has clearly and permanently reduced.' }) }}
             {% endif %}
 
             {{ govukRadios({

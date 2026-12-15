@@ -780,7 +780,11 @@ describe('review journey', () => {
     const questionPages = [
       [
         'murder-and-assisting-suicide',
-        { offenceMurderManslaughter: 'NO', offenceAssistingSuicide: 'NO' },
+        {
+          offenceMurderManslaughter: 'YES',
+          offenceMurderManslaughterDetail: 'Murder evidence',
+          offenceAssistingSuicide: 'NO',
+        },
         'sexual-assault',
       ],
       ['sexual-assault', { offenceSexualAssault: 'NO' }, 'repeated-violence'],
@@ -790,7 +794,7 @@ describe('review journey', () => {
       ['kidnap-hostage', { offenceKidnapHostage: 'NO' }, 'likely-to-harm-or-be-harmed'],
       ['likely-to-harm-or-be-harmed', { likelyToHarmCellmate: 'NO', significantlyVulnerable: 'NO' }, 'healthcare-1'],
       ['healthcare-1', { healthcareIncreasedRisk: 'NO' }, 'other-indicators-1'],
-      ['other-indicators-1', { otherHighRiskIndicators: 'NO' }, 'select-rating'],
+      ['other-indicators-1', { otherHighRiskIndicators: 'NO' }, 'check-answers'],
     ] as const
     let previous = 'evidence'
     /* eslint-disable no-await-in-loop -- Follow the question journey in page order. */
@@ -807,10 +811,46 @@ describe('review journey', () => {
     }
     /* eslint-enable no-await-in-loop */
     expect(csraService.updateReviewAnswers).toHaveBeenCalledTimes(10)
+    csraService.getReviewForEditing.mockResolvedValue({
+      ...review,
+      stages: [
+        {
+          stage: 'FINAL',
+          version: 3,
+          answers: {
+            ...answers,
+            offenceMurderManslaughter: true,
+            offenceMurderManslaughterDetail: 'Murder evidence',
+            offenceAssistingSuicide: false,
+            offenceSexualAssault: false,
+            offenceRepeatedViolence: false,
+            offencePrejudiceMotivated: false,
+            offenceArson: false,
+            offenceKidnapHostage: false,
+            likelyToHarmCellmate: false,
+            significantlyVulnerable: false,
+            healthcareIncreasedRisk: false,
+            otherHighRiskIndicators: false,
+          },
+        },
+      ],
+    })
+    const checkAnswers = await agent.get(`${base}/review-123/check-answers?referrer=reviews-in-progress`).expect(200)
+    expect(checkAnswers.text).toContain('Check answers before you confirm a CSRA rating')
     const selectRating = await agent.get(`${base}/review-123/select-rating?referrer=reviews-in-progress`).expect(200)
-    expect(selectRating.text).toContain(`href="${base}/review-123/other-indicators-1?referrer=reviews-in-progress"`)
+    expect(selectRating.text).toContain(`href="${base}/review-123/check-answers?referrer=reviews-in-progress"`)
+    expect(selectRating.text).toContain(
+      'Based on their offence history, the prisoner must be high risk – general until the offender manager provides evidence that risk has clearly and permanently reduced.',
+    )
+    expect(selectRating.text.match(/name="selectedRating" type="radio"/g)).toHaveLength(3)
+    await agent
+      .post(`${base}/review-123/select-rating`)
+      .type('form')
+      .send({ selectedRating: 'STANDARD' })
+      .expect(302)
+      .expect('Location', `${base}/review-123/confirm-rating/STANDARD`)
     const invalidRating = await agent.post(`${base}/review-123/select-rating`).type('form').send({}).expect(200)
-    expect(invalidRating.text).toContain(`href="${base}/review-123/other-indicators-1"`)
+    expect(invalidRating.text).toContain(`href="${base}/review-123/check-answers"`)
     await agent.get(`${base}/review-123/special-hospital-or-secure-unit`).expect(404)
     await agent.get(`${base}/review-123/personality-disorder`).expect(404)
   })

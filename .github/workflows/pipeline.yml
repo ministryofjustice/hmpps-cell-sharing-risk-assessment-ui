@@ -52,6 +52,10 @@ jobs:
     uses: ministryofjustice/hmpps-github-actions/.github/workflows/node_integration_tests.yml@v2 # WORKFLOW_VERSION
     needs: [node_build]
     secrets: inherit
+    with:
+      # a failure to publish the test report (e.g. a transient 404 downloading the results) should not fail the
+      # build; failing tests still fail the job
+      test-report-continue-on-error: true
   helm_lint:
     strategy:
       matrix:
