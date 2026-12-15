@@ -44,7 +44,31 @@ async function setup(
     status: 'IN_PROGRESS',
     interimResult: null,
     finalResult: null,
-    stages: [{ stage: 'FINAL', version: 3, answers: { reviewReason, evidenceSources: [{ source: 'PNC' }] } }],
+    stages: [
+      {
+        stage: 'FINAL',
+        version: 3,
+        answers: {
+          reviewReason,
+          evidenceSources: [{ source: 'PNC' }],
+          ...(reviewReason === 'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW'
+            ? {
+                offenceMurderManslaughter: false,
+                offenceAssistingSuicide: false,
+                offenceSexualAssault: false,
+                offenceRepeatedViolence: false,
+                offencePrejudiceMotivated: false,
+                offenceArson: false,
+                offenceKidnapHostage: false,
+                likelyToHarmCellmate: false,
+                significantlyVulnerable: false,
+                healthcareIncreasedRisk: false,
+                otherHighRiskIndicators: false,
+              }
+            : {}),
+        },
+      },
+    ],
   }
   const current = {
     prisonerNumber: 'A1234BC',
