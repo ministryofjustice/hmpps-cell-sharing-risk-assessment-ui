@@ -1,0 +1,56 @@
+{% extends "../partials/layout.njk" %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% from "../macros/riskBadge.njk" import riskBadge %}
+
+{% set prisonerName = (prisoner.firstName + " " + prisoner.lastName) | convertToTitleCase %}
+{% set title = "Cell sharing risk review - " + prisonerName %}
+{% set pageTitle = applicationName + " - " + title %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <p class="govuk-body">Reviewed at {{ detailedRating.prisonName or detailedRating.prisonId }} on {{ detailedRating.finalDate | formatDate }} at {{ detailedRating.finalTime | formatTime }}</p>
+
+      {% set ratingHtml %}{{ riskBadge({ rating: detailedRating.finalRating, splitterHtml: ' ' }) }}{% endset %}
+      {% set riskToHtml %}
+        {% for risk in detailedRating.riskTo %}
+          <div>{{ csraRiskToCategoryLabelMap[risk.category] }}{% if risk.details %} – {{ risk.details }}{% endif %}</div>
+        {% endfor %}
+      {% endset %}
+      {% set vulnerabilitiesHtml %}
+        {% for vulnerability in detailedRating.vulnerabilities %}
+          <div>{{ csraVulnerabilityCategoryLabelMap[vulnerability.category] }}{% if vulnerability.details %} – {{ vulnerability.details }}{% endif %}</div>
+        {% endfor %}
+      {% endset %}
+      {% set rows = [{ key: { text: "Rating" }, value: { html: ratingHtml } }] %}
+      {% if detailedRating.finalRating == "HIGH_SPECIFIC" %}
+        {% set _ = rows.push({ key: { text: "Risk to" }, value: { html: riskToHtml } }) %}
+        {% set _ = rows.push({ key: { text: "Vulnerable due to" }, value: { html: vulnerabilitiesHtml } }) %}
+      {% endif %}
+      {% set _ = rows.push({ key: { text: "Review comment" }, value: { text: detailedRating.assessmentComment or "Not entered" } }) %}
+      {% if detailedRating.finalRating == "HIGH_GENERAL" or detailedRating.finalRating == "HIGH_SPECIFIC" %}
+        {% set _ = rows.push({ key: { text: "Next review date" }, value: { text: detailedRating.nextReviewDate | formatDayMonthYear } }) %}
+      {% endif %}
+      {% set _ = rows.push({ key: { text: "Chair of multidisciplinary meeting" }, value: { text: finalStage.mdtChairName or "Not entered" } }) %}
+      {% set _ = rows.push({ key: { text: "Completed by" }, value: { text: (detailedRating.finalCompletedBy | userDisplayName) if detailedRating.finalCompletedBy else "Unknown" } }) %}
+
+      <h2 class="govuk-heading-m">Rating and comment</h2>
+      {{ govukSummaryList({ rows: rows }) }}
+
+      <h2 class="govuk-heading-m">Review reason</h2>
+      {{ govukSummaryList({ rows: reasonRows }) }}
+
+      <h2 class="govuk-heading-m">Evidence sources containing supporting information</h2>
+      {{ govukSummaryList({ rows: evidenceRows }) }}
+
+      {% if questionRows.length %}
+        <h2 class="govuk-heading-m">Review questions</h2>
+        {{ govukSummaryList({ rows: questionRows }) }}
+      {% endif %}
+
+      {{ govukButton({ text: backLinkText.replace('Back', 'Return'), href: backLink }) }}
+    </div>
+  </div>
+{% endblock %}

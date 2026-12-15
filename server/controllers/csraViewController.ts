@@ -16,6 +16,8 @@ import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 import { convertToTitleCase } from '../utils/utils'
 import { createLegacyQuestionsRows, createSummaryRows, SummaryRow } from '../utils/csraReviewSummaryRows'
 import config from '../config'
+import { reviewSummaryRows } from './reviewCheckAnswersController'
+import { currentAnswers } from './reviewInterimJourney'
 
 type Dependencies = Pick<Services, 'changeSomeonesCellService' | 'csraService' | 'manageUsersService'>
 
@@ -40,6 +42,41 @@ export default function csraViewController({
     })
     if (detailedRating.prisonerNumber !== prisoner.prisonerNumber) {
       throw NotFound(`No CSRA rating found for ID: ${req.params.assessmentId}`)
+    }
+
+    if (detailedRating.assessmentType === 'REVIEW' && !detailedRating.legacy) {
+      if (!detailedRating.finalRating) throw NotFound(`No completed review found for ID: ${req.params.assessmentId}`)
+      const review = await csraService.getReviewForEditing(username, prisoner.prisonerNumber, req.params.assessmentId)
+      const finalStage = review.stages.find(stage => stage.stage === 'FINAL')
+      if (review.prisonerNumber !== prisoner.prisonerNumber || review.status !== 'COMPLETE' || !finalStage) {
+        throw NotFound(`No completed review found for ID: ${req.params.assessmentId}`)
+      }
+
+      await populateUserDisplayNames(
+        locals,
+        manageUsersService,
+        username,
+        detailedRating.finalCompletedBy ? [detailedRating.finalCompletedBy] : [],
+      )
+      const referrers = referrerStack(req.query.referrer)
+      const fromHistory = referrers.at(-1) === 'history'
+      const backLink = fromHistory
+        ? appendReferrers(`/prisoner/${prisoner.prisonerNumber}/history`, referrers.slice(0, -1))
+        : appendReferrers(`/prisoner/${prisoner.prisonerNumber}`, referrers)
+      const summary = reviewSummaryRows(currentAnswers(review).answers)
+
+      res.render('pages/completedReview', {
+        prisoner,
+        detailedRating,
+        finalStage,
+        csraRiskToCategoryLabelMap,
+        csraVulnerabilityCategoryLabelMap,
+        ...summary,
+        evidenceRows: summary.evidenceRows.map(row => ({ ...row, key: { text: 'Evidence sources' } })),
+        backLink,
+        backLinkText: fromHistory ? 'Back to CSRA history' : 'Back to CSRA overview',
+      })
+      return
     }
 
     let finalAssessmentAnswers: CsraAssessmentStageAnswers | undefined

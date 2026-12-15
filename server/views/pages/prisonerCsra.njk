@@ -93,7 +93,7 @@
             </p>
           {% endif %}
 
-          {% if csra.ratingStage != "INTERIM" or csra.inheritedAfterTransfer %}
+          {% if (csra.assessmentType != "REVIEW" or csra.finalRating or csra.legacy) and (csra.ratingStage != "INTERIM" or csra.inheritedAfterTransfer) %}
             {% set viewLinkText %}
               {% if csra.assessmentType == "REVIEW" %}
                 View full review
