@@ -10,6 +10,8 @@ export interface Prisoner {
   dateOfBirth?: string
   prisonId?: string
   prisonName?: string
+  /** Their current prison or, when in transit or released, the last prison they were in. */
+  lastPrisonId?: string
   cellLocation?: string
   status?: string
   pncNumber?: string

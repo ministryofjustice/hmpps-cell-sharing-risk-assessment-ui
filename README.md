@@ -229,7 +229,7 @@ in `server/utils/roles.ts` and on `res.locals.user.userRoles`.
 | `ROLE_CSRA__REVIEW_EDIT` | Create and update CSRA **reviews** |
 | `ROLE_CSRA__ADMIN` | The rollout console — turn prisons on and off for CSRA (DPS and the legacy NOMIS CSRA screens together), and remove the NOMIS approval step for prisons still on NOMIS. National, not caseload-scoped |
 | `ROLE_GLOBAL_SEARCH` | View a prisoner regardless of caseload |
-| `ROLE_INACTIVE_BOOKINGS` | View prisoners no longer in an establishment (released or transferred out) |
+| `ROLE_INACTIVE_BOOKINGS` | View prisoners no longer in an establishment (released or in transit). Not needed for a prisoner in transit from a prison in the user's caseloads |
 
 **Viewing CSRA information needs no role at all.** Reads are gated by caseload, not by role
 (`server/middleware/checkPrisonerAccess.ts`), so a user with neither edit role is read-only.

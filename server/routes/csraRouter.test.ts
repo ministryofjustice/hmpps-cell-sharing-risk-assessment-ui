@@ -431,6 +431,23 @@ describe('csraRouter', () => {
       )
     })
 
+    it('records the sending prison when the prisoner is in transit', async () => {
+      prisonerSearchService.getPrisoner.mockResolvedValue({ ...prisoner, prisonId: 'TRN', lastPrisonId: 'LEI' })
+      await request(buildApp([Role.CSRA__ASSESSMENT_EDIT]))
+        .post(reviewUrl)
+        .type('form')
+        .send({ provisionalReviewed: 'YES' })
+        .expect(302)
+        .expect('Location', assessmentUrl)
+      expect(csraService.updateCsraAssessment).toHaveBeenCalledWith(
+        'user1',
+        'A1234BC',
+        'assessment-123',
+        expect.objectContaining({ prisonId: 'LEI' }),
+        'FINAL',
+      )
+    })
+
     it('keeps completed provisional evidence complete before and after saving the final-stage review', async () => {
       const provisionalAnswers = completeStageAnswers({
         seenByHealthcare: false,

@@ -21,11 +21,12 @@ const caseloadsWith = (...ids: string[]): UserCaseloads => ({
   caseloads: ids.map(id => ({ id, name: id })),
 })
 
-const prisonerAt = (prisonId?: string): Prisoner => ({
+const prisonerAt = (prisonId?: string, lastPrisonId?: string): Prisoner => ({
   prisonerNumber: 'A1234BC',
   firstName: 'JOHN',
   lastName: 'SMITH',
   prisonId,
+  lastPrisonId,
 })
 
 /**
@@ -113,5 +114,53 @@ describe('checkPrisonerAccess', () => {
 
       expect(err).toBeUndefined()
     })
+  })
+
+  describe('prisoner in transit between establishments', () => {
+    it('allows the sending prison without any additional role', async () => {
+      prisonerSearchService.getPrisoner.mockResolvedValue(prisonerAt('TRN', 'LEI'))
+
+      const err = await run('A1234BC', [])
+
+      expect(err).toBeUndefined()
+    })
+
+    it('denies access when the sending prison is not known', async () => {
+      prisonerSearchService.getPrisoner.mockResolvedValue(prisonerAt('TRN'))
+
+      const err = await run('A1234BC', [])
+
+      expect(err?.status).toBe(404)
+      expect(manageUsersService.getUserCaseloads).not.toHaveBeenCalled()
+    })
+
+    it('allows the sending prison when it is not the user’s active caseload', async () => {
+      manageUsersService.getUserCaseloads.mockResolvedValue(caseloadsWith('MDI', 'LEI'))
+      prisonerSearchService.getPrisoner.mockResolvedValue(prisonerAt('TRN', 'LEI'))
+
+      const err = await run('A1234BC', [])
+
+      expect(err).toBeUndefined()
+    })
+
+    it.each([[[]], [['GLOBAL_SEARCH']]])(
+      'denies access when the sending prison is not in the user’s caseloads (roles=%j)',
+      async roles => {
+        prisonerSearchService.getPrisoner.mockResolvedValue(prisonerAt('TRN', 'MDI'))
+
+        const err = await run('A1234BC', roles)
+
+        expect(err?.status).toBe(404)
+      },
+    )
+  })
+
+  it.each(['OUT', undefined])('does not extend the sending prison rule to prisonId=%s', async prisonId => {
+    prisonerSearchService.getPrisoner.mockResolvedValue(prisonerAt(prisonId, 'LEI'))
+
+    const err = await run('A1234BC', [])
+
+    expect(err?.status).toBe(404)
+    expect(manageUsersService.getUserCaseloads).not.toHaveBeenCalled()
   })
 })
