@@ -23,7 +23,7 @@ const buildDateValidationMessage = (fieldLabel: string, errorType: UkDateValidat
 }
 
 const DEFAULT_SORT = 'REVIEW_DUE_BY'
-const DEFAULT_DIRECTION: 'ASC' | 'DESC' = 'DESC'
+const DEFAULT_DIRECTION: 'ASC' | 'DESC' = 'ASC'
 
 const toSortDirection = (value?: string): 'ASC' | 'DESC' | undefined => {
   if (!value) return undefined
