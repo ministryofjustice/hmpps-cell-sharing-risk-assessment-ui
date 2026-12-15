@@ -7,7 +7,7 @@ import PrisonerSearchService from '../services/prisonerSearchService'
 import ManageUsersService from '../services/manageUsersService'
 import PrisonApiService from '../services/prisonApiService'
 import ActiveAgenciesService from '../services/activeAgenciesService'
-import type { CsraDetailedRating, CsraReviewHistory, CsraReviewSummary } from '../data/csraApiTypes'
+import type { CsraDetailedRating, CsraReview, CsraReviewHistory, CsraReviewSummary } from '../data/csraApiTypes'
 import type { Prisoner } from '../data/prisonerSearchApiTypes'
 import { Role } from '../utils/roles'
 import {
@@ -327,6 +327,26 @@ describe('GET /prisoner/:prisonerNumber', () => {
         expect(res.text).not.toContain('not completed due to prisoner transfer')
       })
   })
+
+  it.each([false, true])(
+    'does not link to an interim review, inherited after transfer: %s',
+    async inheritedAfterTransfer => {
+      csraService.getCurrentRating.mockResolvedValue({
+        prisonerNumber: 'A1234BC',
+        status: 'PROVISIONAL',
+        provisionalRating: 'HIGH_GENERAL',
+        provisional: true,
+        ratingStage: 'INTERIM',
+        assessmentType: 'REVIEW',
+        inheritedAfterTransfer,
+        riskTo: [],
+        vulnerabilities: [],
+        stages: [],
+      })
+      const { text } = await request(app).get('/prisoner/A1234BC').expect(200)
+      expect(text).not.toContain('View full review')
+    },
+  )
 
   it('renders the provisional high-specific confirmation with the next steps', () => {
     csraService.getCurrentRating.mockResolvedValue({
@@ -1146,7 +1166,7 @@ describe('GET /prisoner/:prisonerNumber/csra/:assessmentId/view', () => {
   }
 
   beforeEach(() => {
-    // The view route is behind the edit_assessment permission, so sign in as a CSRA assessor at an active prison.
+    // The view route is available without an edit role.
     activeAgenciesService.isPrisonActive.mockResolvedValue(true)
     app = appWithAllRoutes({
       services: {
@@ -1234,6 +1254,138 @@ describe('GET /prisoner/:prisonerNumber/csra/:assessmentId/view', () => {
       .expect(res => {
         expect(res.text).not.toContain('HIGH_SPECIFIC')
       })
+  })
+
+  describe('completed reviews', () => {
+    const rating: CsraDetailedRating = {
+      prisonerNumber: 'A1234BC',
+      status: 'COMPLETE',
+      assessmentType: 'REVIEW',
+      finalRating: 'HIGH_SPECIFIC',
+      provisionalRating: 'HIGH_GENERAL',
+      provisional: false,
+      prisonName: 'Leeds (HMP)',
+      finalDate: '2026-07-01',
+      finalTime: '11:20:00',
+      finalCompletedBy: 'REVIEWER',
+      assessmentComment: 'Final comment',
+      provisionalAssessmentComment: 'Interim comment',
+      nextReviewDate: '2027-07-07',
+      riskTo: [{ category: 'NONE' }],
+      vulnerabilities: [{ category: 'NONE' }],
+      stages: [],
+    }
+    const review: CsraReview = {
+      reviewId: assessmentId,
+      prisonerNumber: 'A1234BC',
+      prisonId: 'LEI',
+      status: 'COMPLETE',
+      interimResult: 'HIGH_GENERAL',
+      finalResult: 'HIGH_SPECIFIC',
+      stages: [
+        {
+          stage: 'FINAL',
+          version: 1,
+          mdtChairName: 'Sue Carter',
+          answers: {
+            reviewReason: 'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW',
+            evidenceSources: [{ source: 'PNC' }, { source: 'DPS' }, { source: 'OTHER', details: '<notes>' }],
+            offenceMurderManslaughter: true,
+            offenceMurderManslaughterDetail: '<evidence>',
+            offenceAssistingSuicide: false,
+          },
+        },
+      ],
+    }
+
+    beforeEach(() => {
+      csraService.getDetailedRating.mockResolvedValue(rating)
+      csraService.getReviewForEditing.mockResolvedValue(review)
+      manageUsersService.getUserDetails.mockResolvedValue({
+        username: 'REVIEWER',
+        name: 'Jane Reviewer',
+        active: true,
+        authSource: 'nomis',
+        userId: '12345',
+      })
+    })
+
+    it('shows the final rating and answers with safe, ordered evidence and no interim details', async () => {
+      const { text } = await request(app)
+        .get(`/prisoner/A1234BC/csra/${assessmentId}/view?referrer=history`)
+        .expect(200)
+      expect(text).toContain('Cell sharing risk review - Daniel Havers')
+      expect(text).toContain('Reviewed at Leeds (HMP) on 1 July 2026 at 11:20')
+      expect(text).toContain('risk-badge--high')
+      expect(text).toContain('No identified risk to any of these groups')
+      expect(text).toContain('No identified vulnerabilities')
+      expect(text).toContain('Wednesday 7 July 2027')
+      expect(text).toContain('Sue Carter')
+      expect(text).toContain('Jane Reviewer')
+      expect(text).toContain('Scheduled long term high risk review')
+      expect(text).toContain('DPS<br>PNC<br>Other – &lt;notes&gt;')
+      expect(text).toContain('Yes – &lt;evidence&gt;')
+      expect(text).not.toContain('Interim comment')
+      expect(text).not.toContain('Change</a>')
+      expect(text).toContain('href="/prisoner/A1234BC/history"')
+    })
+
+    it.each([
+      ['SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW', 11, 'Is there evidence of arson or fire setting?'],
+      ['SHORT_TERM_HIGH_RISK_REVIEW', 0, 'Short term high risk review'],
+      [
+        'NEW_OR_ADDITIONAL_INFORMATION',
+        9,
+        'Was the prisoner previously an in-patient at a special hospital or secure unit?',
+      ],
+      ['RECENT_CHANGE_IN_BEHAVIOUR_OR_THINKING', 8, 'Has any strange or unusual behaviour been observed?'],
+    ] as const)('shows the questions for %s in journey order', async (reason, count, expected) => {
+      csraService.getReviewForEditing.mockResolvedValue({
+        ...review,
+        interimResult: null,
+        stages: [
+          { ...review.stages[0], answers: { ...review.stages[0].answers, reviewReason: reason, mdtReviewed: true } },
+        ],
+      })
+      const { text } = await request(app).get(`/prisoner/A1234BC/csra/${assessmentId}/view`).expect(200)
+      expect(text).toContain(expected)
+      expect((text.match(/govuk-summary-list__row/g) || []).length).toBe(9 + count)
+      expect(text.includes('Review questions</h2>')).toBe(count > 0)
+    })
+
+    it.each(['STANDARD', 'HIGH_GENERAL'] as const)('hides specific risk rows for %s', async finalRating => {
+      csraService.getDetailedRating.mockResolvedValue({ ...rating, finalRating })
+      const { text } = await request(app).get(`/prisoner/A1234BC/csra/${assessmentId}/view`).expect(200)
+      expect(text).not.toContain('No identified risk to any of these groups')
+      expect(text).not.toContain('No identified vulnerabilities')
+      expect(text.includes('Next review date')).toBe(finalRating === 'HIGH_GENERAL')
+    })
+
+    it('allows a user without a CSRA role to view a review', async () => {
+      app = appWithAllRoutes({
+        services: {
+          changeSomeonesCellService: changeSomeonesCellService as never,
+          csraService,
+          prisonerSearchService,
+          manageUsersService,
+          prisonApiService,
+          activeAgenciesService,
+        },
+        userSupplier: () => ({ ...user, userRoles: [] }),
+      })
+      await request(app).get(`/prisoner/A1234BC/csra/${assessmentId}/view`).expect(200)
+    })
+
+    it('rejects reviews without a final rating or with an incomplete or mismatched record', async () => {
+      csraService.getDetailedRating.mockResolvedValue({ ...rating, finalRating: null })
+      await request(app).get(`/prisoner/A1234BC/csra/${assessmentId}/view`).expect(404)
+      expect(csraService.getReviewForEditing).not.toHaveBeenCalled()
+      csraService.getDetailedRating.mockResolvedValue(rating)
+      csraService.getReviewForEditing.mockResolvedValue({ ...review, status: 'IN_PROGRESS' })
+      await request(app).get(`/prisoner/A1234BC/csra/${assessmentId}/view`).expect(404)
+      csraService.getReviewForEditing.mockResolvedValue({ ...review, prisonerNumber: 'B9999ZZ' })
+      await request(app).get(`/prisoner/A1234BC/csra/${assessmentId}/view`).expect(404)
+    })
   })
 })
 
