@@ -52,8 +52,9 @@ describe('review rating confirmation', () => {
       userSupplier: () => ({ ...user, userRoles: roles }),
       activeCaseloadId: 'LEI',
     })
-  const agentFor = async (rating: string) => {
+  const agentFor = async (rating: string, checksAnswers = false) => {
     const agent = request.agent(app())
+    if (checksAnswers) await agent.get(`${base}/check-answers`).expect(200)
     await agent
       .post(`${base}/select-rating`)
       .type('form')
@@ -246,6 +247,19 @@ describe('review rating confirmation', () => {
         offenceRepeatedViolence: false,
         frequentCellChangeRequests: false,
       },
+      SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW: {
+        offenceMurderManslaughter: false,
+        offenceAssistingSuicide: false,
+        offenceSexualAssault: false,
+        offenceRepeatedViolence: false,
+        offencePrejudiceMotivated: false,
+        offenceArson: false,
+        offenceKidnapHostage: false,
+        likelyToHarmCellmate: false,
+        significantlyVulnerable: false,
+        healthcareIncreasedRisk: false,
+        otherHighRiskIndicators: false,
+      },
     }
     const answers = {
       ...review.stages[0].answers,
@@ -256,7 +270,7 @@ describe('review rating confirmation', () => {
       otherHighRiskIndicators: false,
     }
     csraService.getReviewForEditing.mockResolvedValue({ ...review, stages: [{ ...review.stages[0], answers }] })
-    const agent = await agentFor(rating)
+    const agent = await agentFor(rating, reviewReason === 'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW')
     await agent.get(`${base}/confirm-rating/${rating}`).expect(200)
     await agent.post(`${base}/confirm-rating/${rating}`).type('form').send(validValues).expect(302)
     expect(csraService.submitFinalReview.mock.calls[0][3]).toEqual(expect.objectContaining(answers))

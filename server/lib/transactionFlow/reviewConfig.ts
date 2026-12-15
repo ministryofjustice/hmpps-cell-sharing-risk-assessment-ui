@@ -340,8 +340,12 @@ export const isNewInformationMdtReview = (answers: CsraReviewAnswers) =>
  * Where a review goes after its last question page. Reviews an MDT has reviewed (types 3 and 4) check their
  * answers before a rating is selected.
  */
-export const reviewCompletionPath = (answers: CsraReviewAnswers) =>
-  mdtReviewReasons.includes(answers.reviewReason) && answers.mdtReviewed === true ? 'check-answers' : 'select-rating'
+export const reviewCompletionPath = (answers: CsraReviewAnswers) => {
+  return answers.reviewReason === 'SCHEDULED_LONG_TERM_HIGH_RISK_REVIEW' ||
+    (mdtReviewReasons.includes(answers.reviewReason) && answers.mdtReviewed === true)
+    ? 'check-answers'
+    : 'select-rating'
+}
 
 /** A review question page whose saved answers are kept when it is hidden. */
 class ReviewQuestionStep extends Step<CsraReviewAnswers> {
@@ -540,7 +544,5 @@ const mandatoryHighGeneralQuestions = [
  * The questions answered Yes that mean a new or additional information review (type 3) can only be rated high
  * risk – general. Matches the API's rule, which applies to that review type only.
  */
-export const mandatoryHighGeneralAnswers = (answers: CsraReviewAnswers) =>
-  answers.reviewReason === 'NEW_OR_ADDITIONAL_INFORMATION'
-    ? mandatoryHighGeneralQuestions.filter(field => answers[field] === true)
-    : []
+export const highGeneralAnswers = (answers: CsraReviewAnswers) =>
+  mandatoryHighGeneralQuestions.filter(field => answers[field] === true)

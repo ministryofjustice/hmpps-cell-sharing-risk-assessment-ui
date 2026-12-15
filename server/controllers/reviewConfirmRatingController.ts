@@ -11,11 +11,7 @@ import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 import { capFirst, csraRatingLabel, parseUkDate } from '../utils/utils'
 import FormController from './formController'
 import { currentAnswers } from './reviewQuestionController'
-import {
-  isReadyToCheckAnswers,
-  mandatoryHighGeneralAnswers,
-  reviewCompletionPath,
-} from '../lib/transactionFlow/reviewConfig'
+import { isReadyToCheckAnswers, highGeneralAnswers, reviewCompletionPath } from '../lib/transactionFlow/reviewConfig'
 import {
   confirmRatingValidators,
   populateRatingCategories,
@@ -63,9 +59,11 @@ export default class ReviewConfirmRatingController extends FormController<Params
     }
     // The answers may have changed since the rating was selected, for example from check answers.
     const selectRatingLink = appendReferrers(`/prisoner/${prisonerNumber}/review/${reviewId}/select-rating`, refs)
+    const hasHighGeneralAnswers = highGeneralAnswers(answers).length > 0
+    const mandatoryHighGeneral = hasHighGeneralAnswers && answers.reviewReason === 'NEW_OR_ADDITIONAL_INFORMATION'
     if (
       (reviewCompletionPath(answers) === 'check-answers' && !isReadyToCheckAnswers(answers)) ||
-      (mandatoryHighGeneralAnswers(answers).length > 0 && rating !== 'HIGH_GENERAL')
+      (mandatoryHighGeneral && rating !== 'HIGH_GENERAL')
     ) {
       res.redirect(selectRatingLink)
       return false
