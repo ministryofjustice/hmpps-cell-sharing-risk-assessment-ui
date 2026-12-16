@@ -9,6 +9,7 @@ import type { Services } from '../services'
 import csraRouter from './csraRouter'
 import ratingConfirmedController from '../controllers/ratingConfirmedController'
 import reviewRouter from './reviewRouter'
+import requirePrisonerInActiveCaseload from '../middleware/requirePrisonerInActiveCaseload'
 
 export default function prisonerRouter(
   services: Pick<
@@ -38,7 +39,7 @@ export default function prisonerRouter(
 
   router.use('/csra', csraRouter(services))
   router.use('/review', reviewRouter(services))
-  router.get('/rating-confirmed', ratingConfirmedController(services))
+  router.get('/rating-confirmed', requirePrisonerInActiveCaseload, ratingConfirmedController(services))
 
   return router
 }

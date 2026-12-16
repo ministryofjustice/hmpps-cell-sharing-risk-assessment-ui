@@ -60,6 +60,14 @@ export default function checkPrisonerAccess(
     }
 
     res.locals.prisoner = prisoner
+    const activeCaseloadId = res.locals.feComponents?.sharedData?.activeCaseLoad?.caseLoadId
+    const responsiblePrison = responsiblePrisonId(prisoner)
+    res.locals.prisonerInActiveCaseload =
+      !!activeCaseloadId &&
+      !!responsiblePrison &&
+      responsiblePrison !== RELEASED &&
+      responsiblePrison !== IN_TRANSIT &&
+      activeCaseloadId === responsiblePrison
     return next()
   })
 }

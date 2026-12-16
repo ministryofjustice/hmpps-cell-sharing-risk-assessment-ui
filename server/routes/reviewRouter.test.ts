@@ -62,11 +62,11 @@ describe('review journey', () => {
     activeAgenciesService: { isPrisonActive: jest.fn().mockResolvedValue(true) },
   }
 
-  const app = () => {
+  const app = (activeCaseloadId: string | (() => string | undefined) = 'LEI') => {
     const result = appWithAllRoutes({
       services: services as never,
       userSupplier: () => ({ ...user, userRoles: [Role.CSRA__REVIEW_EDIT] }),
-      activeCaseloadId: 'LEI',
+      activeCaseloadId,
     })
     result.locals.feComponents = { sharedData: { activeCaseLoad: { caseLoadId: 'LEI' } } }
     return result
@@ -96,6 +96,37 @@ describe('review journey', () => {
     csraService.submitInterimReviewRating.mockResolvedValue({})
     csraService.getCurrentRating.mockResolvedValue({ finalRating: 'HIGH_SPECIFIC', provisional: false })
     flashProvider.mockReturnValue([])
+  })
+
+  it('does not save after the active caseload changes and retains the previously saved answer', async () => {
+    let activeCaseload = 'LEI'
+    csraService.updateReviewAnswers.mockImplementationOnce(
+      async (_username, _number, _id, _prisonId, version, answers) => {
+        const saved = { ...review, stages: [{ stage: 'FINAL', version: version + 1, answers }] }
+        csraService.getReviewForEditing.mockResolvedValue(saved)
+        return saved
+      },
+    )
+    const agent = request.agent(app(() => activeCaseload))
+    await agent
+      .post(`${base}/review-123/evidence`)
+      .type('form')
+      .send({ version: '3', evidenceSources: 'PNC' })
+      .expect(302)
+    expect(csraService.updateReviewAnswers).toHaveBeenCalledTimes(1)
+
+    activeCaseload = 'MDI'
+    await agent
+      .post(`${base}/review-123/evidence`)
+      .type('form')
+      .send({ version: '4', evidenceSources: 'DPS' })
+      .expect(302)
+      .expect('Location', '/prisoner/A1234BC')
+    expect(csraService.updateReviewAnswers).toHaveBeenCalledTimes(1)
+
+    activeCaseload = 'LEI'
+    const page = await agent.get(`${base}/review-123/evidence`).expect(200)
+    expect(page.text).toMatch(/value="PNC"[^>]*checked/)
   })
 
   it.each([
@@ -1985,8 +2016,12 @@ describe('review journey', () => {
           userSupplier: () => ({ ...user, userRoles: [Role.CSRA__REVIEW_EDIT] }),
         }),
       )
-      await answerMdtNo(agent)
-      await agent.post(`${base}/confirm-interim-rating`).type('form').send(validAnswers).expect(400)
+      await agent
+        .post(`${base}/confirm-interim-rating`)
+        .type('form')
+        .send(validAnswers)
+        .expect(302)
+        .expect('Location', '/prisoner/A1234BC')
       expect(csraService.startCsraReview).not.toHaveBeenCalled()
     })
 

@@ -50,6 +50,7 @@ export declare global {
       // Populated by checkPrisonerAccess once the caseload/role check has passed, so route
       // handlers can reuse the looked-up prisoner without a second prisoner-search call.
       prisoner?: Prisoner
+      prisonerInActiveCaseload?: boolean
       // The breadcrumb trail for this request, rendered by views/macros/breadcrumb.njk. Written only
       // through pushBreadcrumbs (middleware/addBreadcrumb.ts).
       breadcrumbs?: Breadcrumb[]
