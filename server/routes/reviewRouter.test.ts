@@ -131,6 +131,56 @@ describe('review journey', () => {
     expect(interimReview.stages[0].answers.mdtReviewed).toBe(false)
   })
 
+  describe('when the prisoner is in transit', () => {
+    const inTransit = { ...prisoner, prisonId: 'TRN', lastPrisonId: 'LEI' }
+
+    beforeEach(() => {
+      services.prisonerSearchService.getPrisoner.mockResolvedValue(inTransit)
+    })
+
+    afterEach(() => {
+      services.prisonerSearchService.getPrisoner.mockResolvedValue(prisoner)
+    })
+
+    it.each([
+      'reason',
+      'multidisciplinary-team-review',
+      'mdt-review-unavailable',
+      'evidence',
+      'interim-rating',
+      'confirm-interim-rating',
+    ])('sends the user back to the CSRA page from the new review page %s', async path => {
+      await request(app()).get(`${base}/${path}`).expect(302).expect('Location', '/prisoner/A1234BC')
+    })
+
+    it('does not create a review when the prisoner leaves part way through starting one', async () => {
+      services.prisonerSearchService.getPrisoner.mockResolvedValue(prisoner)
+      const agent = request.agent(app())
+      await agent.post(`${base}/reason`).type('form').send({ reviewReason: 'NEW_OR_ADDITIONAL_INFORMATION' })
+      await agent.get(`${base}/evidence`).expect(200)
+
+      services.prisonerSearchService.getPrisoner.mockResolvedValue(inTransit)
+      await agent
+        .post(`${base}/evidence`)
+        .type('form')
+        .send({ evidenceSources: 'PNC' })
+        .expect(302)
+        .expect('Location', '/prisoner/A1234BC')
+
+      expect(csraService.startCsraReview).not.toHaveBeenCalled()
+    })
+
+    it('still saves answers to a review in progress', async () => {
+      await request(app())
+        .post(`${base}/review-123/evidence`)
+        .type('form')
+        .send({ version: '3', evidenceSources: 'PNC' })
+        .expect(302)
+
+      expect(csraService.updateReviewAnswers).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('only creates a review when valid evidence and the selected reason are submitted together', async () => {
     const agent = request.agent(app())
     const reasonPage = await agent.get(`${base}/reason`)

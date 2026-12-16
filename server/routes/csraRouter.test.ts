@@ -431,6 +431,23 @@ describe('csraRouter', () => {
       )
     })
 
+    it('records the sending prison when the prisoner is in transit', async () => {
+      prisonerSearchService.getPrisoner.mockResolvedValue({ ...prisoner, prisonId: 'TRN', lastPrisonId: 'LEI' })
+      await request(buildApp([Role.CSRA__ASSESSMENT_EDIT]))
+        .post(reviewUrl)
+        .type('form')
+        .send({ provisionalReviewed: 'YES' })
+        .expect(302)
+        .expect('Location', assessmentUrl)
+      expect(csraService.updateCsraAssessment).toHaveBeenCalledWith(
+        'user1',
+        'A1234BC',
+        'assessment-123',
+        expect.objectContaining({ prisonId: 'LEI' }),
+        'FINAL',
+      )
+    })
+
     it('keeps completed provisional evidence complete before and after saving the final-stage review', async () => {
       const provisionalAnswers = completeStageAnswers({
         seenByHealthcare: false,
@@ -611,6 +628,65 @@ describe('csraRouter', () => {
       .expect('Location', '/prisoner/A1234BC/csra/assessment-123')
 
     expect(csraService.startCsraAssessment).toHaveBeenCalledWith('user1', 'A1234BC', undefined)
+  })
+
+  describe('when the prisoner is in transit', () => {
+    const editRoles = [Role.CSRA__ASSESSMENT_EDIT, Role.CSRA__REVIEW_EDIT]
+    const rated = { prisonerNumber: 'A1234BC', finalRating: 'HIGH_GENERAL' }
+
+    beforeEach(() => {
+      prisonerSearchService.getPrisoner.mockResolvedValue({ ...prisoner, prisonId: 'TRN', lastPrisonId: 'LEI' })
+    })
+
+    it.each([[editRoles], [[...editRoles, Role.INACTIVE_BOOKINGS]]])(
+      'does not start an assessment for a user with roles %j',
+      async roles => {
+        await request(buildApp(roles))
+          .get('/prisoner/A1234BC/csra/start?referrer=all-prisoners')
+          .expect(302)
+          .expect('Location', '/prisoner/A1234BC?referrer=all-prisoners')
+
+        expect(csraService.startCsraAssessment).not.toHaveBeenCalled()
+      },
+    )
+
+    it('offers neither start button', async () => {
+      csraService.getCurrentRating.mockResolvedValue(rated)
+
+      const response = await request(buildApp(editRoles)).get('/prisoner/A1234BC').expect(200)
+
+      expect(response.text).not.toContain('Start assessment')
+      expect(response.text).not.toContain('Start review')
+    })
+
+    it.each([
+      ['CSRA_INITIAL_ASSESSMENT', 'Continue assessment'],
+      ['CSRA_REVIEW', 'Continue review'],
+    ])('still offers to continue a %s in progress', async (type, button) => {
+      csraService.getCurrentRating.mockResolvedValue({
+        ...rated,
+        inProgress: { type, reviewId: 'assessment-123', startedBy: 'USER1' },
+      })
+
+      const response = await request(buildApp(editRoles)).get('/prisoner/A1234BC').expect(200)
+
+      expect(response.text).toContain(button)
+    })
+
+    it('still opens an assessment in progress', async () => {
+      await request(buildApp(editRoles)).get(assessmentUrl).expect(200)
+    })
+  })
+
+  it('offers both start buttons when the prisoner is in an establishment', async () => {
+    csraService.getCurrentRating.mockResolvedValue({ prisonerNumber: 'A1234BC', finalRating: 'HIGH_GENERAL' })
+
+    const response = await request(buildApp([Role.CSRA__ASSESSMENT_EDIT, Role.CSRA__REVIEW_EDIT]))
+      .get('/prisoner/A1234BC')
+      .expect(200)
+
+    expect(response.text).toContain('Start assessment')
+    expect(response.text).toContain('Start review')
   })
 
   it('shows the prison number and a correctly addressed DPS profile link on the task list', async () => {

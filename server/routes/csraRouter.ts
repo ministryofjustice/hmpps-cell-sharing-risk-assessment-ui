@@ -8,6 +8,7 @@ import csraCheckAnswersController from '../controllers/csraCheckAnswersControlle
 import csraCancelAssessmentController from '../controllers/csraCancelAssessmentController'
 import csraWarrantsController, { csraWarrantFileController } from '../controllers/csraWarrantsController'
 import permissionGuard from '../middleware/permissionGuard'
+import preventStartInTransit from '../middleware/preventStartInTransit'
 import CsraSelectRatingController from '../controllers/csraSelectRatingController'
 import CsraConfirmRatingController from '../controllers/csraConfirmRatingController'
 import csraViewController from '../controllers/csraViewController'
@@ -31,7 +32,7 @@ export default function csraRouter(
     next()
   })
 
-  router.get('/start', csraStartController(services))
+  router.get('/start', preventStartInTransit, csraStartController(services))
 
   router.get('/:assessmentId', csraBreadcrumbs('taskList'), csraTaskListController(services))
 

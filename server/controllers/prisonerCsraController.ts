@@ -2,6 +2,7 @@ import { type RequestHandler } from 'express'
 
 import type { Services } from '../services'
 import { populateUserDisplayNames } from '../utils/populateUserDisplayNames'
+import { isInTransit } from '../utils/prisonerLocation'
 import { clearInterimJourney, journeySessionKey } from './reviewInterimJourney'
 
 type Dependencies = Pick<Services, 'csraService' | 'manageUsersService'>
@@ -36,6 +37,12 @@ export default class PrisonerCsraController {
       }
     }
 
-    return res.render('pages/prisonerCsra', { prisoner, csra, prisonerNumber, banner: res.locals.banner })
+    return res.render('pages/prisonerCsra', {
+      prisoner,
+      csra,
+      prisonerNumber,
+      canStart: !isInTransit(prisoner),
+      banner: res.locals.banner,
+    })
   }
 }

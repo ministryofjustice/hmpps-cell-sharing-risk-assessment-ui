@@ -5,18 +5,19 @@ import type PrisonerSearchService from '../services/prisonerSearchService'
 import type ManageUsersService from '../services/manageUsersService'
 import { isPrisonerNumber } from '../utils/utils'
 import { Role } from '../utils/roles'
+import { IN_TRANSIT, RELEASED, responsiblePrisonId } from '../utils/prisonerLocation'
 import asyncMiddleware from './asyncMiddleware'
-
-// prisoner-search prisonId sentinels for prisoners not currently located in an establishment
-// (released / being transferred between establishments).
-const OUT_OF_PRISON = ['OUT', 'TRN']
 
 /**
  * Guards the prisoner CSRA pages. A signed-in user may only view a prisoner when:
  *  - the prisoner is currently in one of the user's caseloads, OR
  *  - the user has the GLOBAL_SEARCH role (no caseload match required); AND
  *  - if the prisoner is no longer in an establishment (prisonId OUT/TRN or missing), the user
- *    must have the INACTIVE_BOOKINGS role.
+ *    must have the INACTIVE_BOOKINGS role, unless the prisoner is in transit (TRN) from a prison in
+ *    one of the user's caseloads.
+ *
+ * The in-transit exception is there because the sending prison can still work on a CSRA until the
+ * prisoner is admitted at the receiving prison, and the API keeps them on its worklists until then.
  *
  * On any denial we return a 404 "Prisoner not found" rather than a 403, so the response does not
  * reveal whether the prisoner exists.
@@ -38,16 +39,20 @@ export default function checkPrisonerAccess(
     const prisoner = await prisonerSearchService.getPrisoner(user.username, prisonerNumber)
     const roles = user.userRoles ?? []
 
-    const outOfPrison = !prisoner.prisonId || OUT_OF_PRISON.includes(prisoner.prisonId)
+    const isInCaseloads = async () => {
+      const prisonId = responsiblePrisonId(prisoner)
+      if (!prisonId) return false
+      const { caseloads } = await manageUsersService.getUserCaseloads(user)
+      return caseloads.some(caseload => caseload.id === prisonId)
+    }
 
     let allowed: boolean
-    if (outOfPrison) {
+    if (!prisoner.prisonId || prisoner.prisonId === RELEASED) {
       allowed = roles.includes(Role.INACTIVE_BOOKINGS)
-    } else if (roles.includes(Role.GLOBAL_SEARCH)) {
-      allowed = true
+    } else if (prisoner.prisonId === IN_TRANSIT) {
+      allowed = roles.includes(Role.INACTIVE_BOOKINGS) || (await isInCaseloads())
     } else {
-      const { caseloads } = await manageUsersService.getUserCaseloads(user)
-      allowed = caseloads.some(caseload => caseload.id === prisoner.prisonId)
+      allowed = roles.includes(Role.GLOBAL_SEARCH) || (await isInCaseloads())
     }
 
     if (!allowed) {

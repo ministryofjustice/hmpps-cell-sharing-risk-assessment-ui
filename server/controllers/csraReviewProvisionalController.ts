@@ -6,6 +6,7 @@ import flowConfig from '../lib/transactionFlow/assessmentConfig'
 import { getRemainingTasks } from '../utils/getAssessmentSubmitStatus'
 import getOffenceEvidenceMap from '../utils/getOffenceEvidenceMap'
 import renderCsraAssessmentSubmitted from '../utils/renderCsraAssessmentSubmitted'
+import { responsiblePrisonId } from '../utils/prisonerLocation'
 import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
 
 type Dependencies = Pick<Services, 'csraService' | 'manageUsersService'>
@@ -49,7 +50,7 @@ export default function csraReviewProvisionalController({
           user.username,
           prisonerNumber,
           assessmentId,
-          { ...finalAnswers, prisonId: prisoner.prisonId, provisionalReviewed: answer === 'YES' },
+          { ...finalAnswers, prisonId: responsiblePrisonId(prisoner), provisionalReviewed: answer === 'YES' },
           'FINAL',
         )
         res.redirect(assessmentUrl)
