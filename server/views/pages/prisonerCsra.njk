@@ -115,7 +115,7 @@
       {% set assessmentInProgress = csra.inProgress and csra.inProgress.type == "CSRA_INITIAL_ASSESSMENT" %}
       {% set reviewInProgress = csra.inProgress and csra.inProgress.type == "CSRA_REVIEW" %}
 
-      {% if canAccess('edit_assessment') and not reviewInProgress %}
+      {% if canAccess('edit_assessment') and not reviewInProgress and (assessmentInProgress or canStart) %}
         <div id="csra-assessment-section">
           <h2 class="govuk-heading-m">
             Assessment
@@ -162,7 +162,7 @@
         </div>
       {% endif %}
 
-      {% if canAccess('edit_review') and currentRating and not assessmentInProgress %}
+      {% if canAccess('edit_review') and currentRating and not assessmentInProgress and (reviewInProgress or canStart) %}
         <div id="csra-review-csra-section" class="govuk-!-margin-top-6">
           <h2 class="govuk-heading-m">
             Review

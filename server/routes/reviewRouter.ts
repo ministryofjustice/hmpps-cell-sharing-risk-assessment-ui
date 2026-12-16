@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import type { Services } from '../services'
 import permissionGuard from '../middleware/permissionGuard'
+import preventStartInTransit from '../middleware/preventStartInTransit'
 import reviewQuestionController from '../controllers/reviewQuestionController'
 import { reviewSteps } from '../lib/transactionFlow/reviewConfig'
 import reviewSelectRatingController from '../controllers/reviewSelectRatingController'
@@ -33,6 +34,19 @@ export default function reviewRouter(
     res.locals.revalidateOnHistoryRestore = true
     next()
   })
+
+  // The pages used before a review is saved. Those for a saved review start with its ID, so are not affected.
+  router.use(
+    [
+      '/reason',
+      '/multidisciplinary-team-review',
+      '/mdt-review-unavailable',
+      '/evidence',
+      '/interim-rating',
+      '/confirm-interim-rating',
+    ],
+    preventStartInTransit,
+  )
 
   const review = reviewQuestionController(services)
   const selectRating = reviewSelectRatingController(services)

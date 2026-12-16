@@ -4,6 +4,8 @@ import type { Prisoner } from '../data/prisonerSearchApiTypes'
 export const RELEASED = 'OUT'
 export const IN_TRANSIT = 'TRN'
 
+export const isInTransit = ({ prisonId }: Prisoner): boolean => prisonId === IN_TRANSIT
+
 /**
  * The prison whose staff can work on the prisoner's CSRA: the one they are in or, while they are in
  * transit, the one they left. It stays with the sending prison until the prisoner is admitted elsewhere.
