@@ -511,7 +511,12 @@ export interface CsraReview {
   status: CsraReviewStatus
   interimResult: CsraResult | null
   finalResult: CsraResult | null
-  stages: { stage: 'INTERIM' | 'FINAL'; version: number; answers: CsraReviewAnswers }[]
+  stages: {
+    stage: 'INTERIM' | 'FINAL'
+    version: number
+    answers: CsraReviewAnswers
+    mdtChairName?: string | null
+  }[]
 }
 
 export interface CsraAssessmentStageAnswers extends BaseAnswersObject {

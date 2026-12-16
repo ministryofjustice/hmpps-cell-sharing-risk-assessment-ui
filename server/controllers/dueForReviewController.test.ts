@@ -40,7 +40,7 @@ describe('dueForReviewController', () => {
       reviewDateFrom: undefined,
       reviewDateTo: undefined,
       sort: 'REVIEW_DUE_BY',
-      direction: 'DESC',
+      direction: 'ASC',
     })
 
     expect(res.render).toHaveBeenCalledWith(
@@ -49,7 +49,7 @@ describe('dueForReviewController', () => {
         reviewDateFrom: undefined,
         reviewDateTo: undefined,
         sort: 'REVIEW_DUE_BY',
-        direction: 'DESC',
+        direction: 'ASC',
         hasSelectedFilters: false,
       }),
     )

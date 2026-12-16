@@ -207,6 +207,18 @@ async function setup(page: Page, journey: typeof type3, route: 'straight-to-fina
     request: { method: 'GET', url: `${api}/current-rating` },
     response: response(completed),
   })
+  await stubFor({
+    scenarioName,
+    requiredScenarioState: 'Completed',
+    request: { method: 'GET', url: reviewApi },
+    response: response({
+      prisonerNumber: prisoner.prisonerNumber,
+      status: 'COMPLETE',
+      interimResult: interim ? 'HIGH_GENERAL' : null,
+      finalResult: rating,
+      stages: [{ stage: 'FINAL', version, answers, mdtChairName: 'Sue Carter' }],
+    }),
+  })
 }
 
 async function startReview(page: Page, reason: string, mdtReviewed: 'Yes' | 'No') {
