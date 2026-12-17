@@ -22,6 +22,43 @@ const cancelUrl = `${apiBase}/review/review-123/cancel`
 
 test.afterEach(resetStubs)
 
+test('returns to reviews in progress when Back is selected from its cancellation link', async ({ page }) => {
+  await login(page, {
+    roles: ['ROLE_CSRA__REVIEW_EDIT'],
+    activeCaseLoad: { caseLoadId: prisoner.prisonId, description: prisoner.prisonName },
+  })
+  await Promise.all([
+    csraApi.stubGetInfo(['MDI']),
+    csraApi.stubGetReviewsInProgress('MDI', {
+      content: [
+        {
+          reviewId: 'review-123',
+          prisonerNumber: prisoner.prisonerNumber,
+          firstName: prisoner.firstName,
+          lastName: prisoner.lastName,
+          startedOn: '2026-07-03',
+          startedBy: 'SCARTER',
+          cancellable: true,
+        },
+      ],
+      totalResults: 1,
+    }),
+    csraApi.stubGetReviewForEditing(prisoner.prisonerNumber, 'review-123', { prisonId: 'MDI' }),
+    prisonerSearchApi.stubGetPrisoner(prisoner),
+    prisonApi.stubGetPrisonerImage(prisoner.prisonerNumber),
+    manageUsersApi.stubGetUserCaseloads(['MDI']),
+    manageUsersApi.stubGetUserDetails('SCARTER', 'Sue Carter'),
+  ])
+
+  await page.goto('/reviews-in-progress')
+  await page.getByRole('link', { name: 'Cancel review', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Confirm cancellation', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Back', exact: true }).click()
+  await expect(page).toHaveURL('/reviews-in-progress')
+  await expect(page.getByRole('link', { name: 'Cancel review', exact: true })).toBeVisible()
+  expect((await getMatchingRequests({ method: 'POST', url: cancelUrl })).body.requests).toHaveLength(0)
+})
+
 test('cancels a review from the prisoner overview and finishes with the existing rating unchanged', async ({
   page,
 }) => {

@@ -373,6 +373,7 @@ export interface CsraReviewInProgressRow {
   lastName?: string | null
   startedOn: string
   startedBy: string
+  cancellable: boolean
 }
 
 /** A prison's in-progress CSRA reviews. */

@@ -516,12 +516,14 @@ test('type 4: continue an interim review to a final rating', async ({ page }) =>
         lastName: 'Smith',
         startedOn: '2026-12-11',
         startedBy: 'SCARTER',
+        cancellable: false,
       },
     ],
     totalResults: 1,
   })
   await manageUsersApi.stubGetUserDetails('SCARTER', 'Sue Carter')
   await page.goto('/reviews-in-progress')
+  await expect(page.getByRole('link', { name: 'Cancel review', exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: 'Continue review', exact: true }).click()
   await expect(page).toHaveURL(`${base}/evidence?referrer=reviews-in-progress`)
   await page.goto(overview)

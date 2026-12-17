@@ -65,6 +65,21 @@ describe('review cancellation', () => {
     expect(csraService.cancelCsraReview).not.toHaveBeenCalled()
   })
 
+  it.each(['get', 'post'] as const)('returns Back to the reviews worklist from a direct link on %s', async method => {
+    const page = await request(app())
+      [method](`${url}?from=reviews-in-progress&referrer=reviews-in-progress`)
+      .type('form')
+      .send({})
+      .expect(200)
+    expect(page.text).toContain('href="/reviews-in-progress" class="govuk-back-link"')
+    expect(page.text).toContain(`href="${overview}?referrer=reviews-in-progress"`)
+  })
+
+  it('keeps Back to the overview when reached from the overview with a worklist referrer', async () => {
+    const page = await request(app()).get(`${url}?referrer=reviews-in-progress`).expect(200)
+    expect(page.text).toContain(`href="${overview}?referrer=reviews-in-progress" class="govuk-back-link"`)
+  })
+
   it('distinguishes unanswered questions from saved Yes and No answers in an incomplete scheduled review', async () => {
     csraService.getReviewForEditing.mockResolvedValue({
       ...review,
