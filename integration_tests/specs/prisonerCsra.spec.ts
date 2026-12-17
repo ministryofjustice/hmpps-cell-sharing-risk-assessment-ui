@@ -5,7 +5,7 @@ import prisonApi from '../mockApis/prisonApi'
 import manageUsersApi from '../mockApis/manageUsersApi'
 import { login, resetStubs } from '../testUtils'
 import PrisonerCsraPage from '../pages/prisonerCsraPage'
-import type { CsraAssessmentStageAnswers } from '../../server/data/csraApiTypes'
+import type { CsraAssessmentStageAnswers, CsraReview } from '../../server/data/csraApiTypes'
 import { getMatchingRequests } from '../mockApis/wiremock'
 
 const prisoner = {
@@ -19,7 +19,11 @@ const prisoner = {
   cellLocation: 'A-1-001',
 }
 
-const stubPrisonerPage = async (page: Page, currentRating: Parameters<typeof csraApi.stubGetCurrentRating>[1]) => {
+const stubPrisonerPage = async (
+  page: Page,
+  currentRating: Parameters<typeof csraApi.stubGetCurrentRating>[1],
+  interimResult: CsraReview['interimResult'] = null,
+) => {
   await login(page, {
     roles: ['ROLE_CSRA__ASSESSMENT_EDIT', 'ROLE_CSRA__REVIEW_EDIT'],
     activeCaseLoad: { caseLoadId: prisoner.prisonId, description: prisoner.prisonName },
@@ -29,6 +33,9 @@ const stubPrisonerPage = async (page: Page, currentRating: Parameters<typeof csr
   await prisonApi.stubGetPrisonerImage('A1234BC')
   await manageUsersApi.stubGetUserCaseloads(['MDI'])
   await csraApi.stubGetCurrentRating('A1234BC', currentRating)
+  if (currentRating?.inProgress?.type === 'CSRA_REVIEW') {
+    await csraApi.stubGetReviewForEditing('A1234BC', currentRating.inProgress.reviewId, { interimResult })
+  }
   await page.goto('/prisoner/A1234BC')
   return PrisonerCsraPage.verifyOnPage(page, 'John Smith')
 }
@@ -330,15 +337,19 @@ test.describe('Prisoner CSRA', () => {
   })
 
   test('shows a review in progress for an interim high general rating', async ({ page }) => {
-    const prisonerCsraPage = await stubPrisonerPage(page, {
-      status: 'PROVISIONAL',
-      finalRating: null,
-      provisionalRating: 'HIGH_GENERAL',
-      provisional: true,
-      ratingStage: 'INTERIM',
-      inProgress: { reviewId: 'review-123', type: 'CSRA_REVIEW' },
-      nextReviewDate: '2027-05-06',
-    })
+    const prisonerCsraPage = await stubPrisonerPage(
+      page,
+      {
+        status: 'PROVISIONAL',
+        finalRating: null,
+        provisionalRating: 'HIGH_GENERAL',
+        provisional: true,
+        ratingStage: 'INTERIM',
+        inProgress: { reviewId: 'review-123', type: 'CSRA_REVIEW' },
+        nextReviewDate: '2027-05-06',
+      },
+      'HIGH_GENERAL',
+    )
 
     await expect(prisonerCsraPage.reviewSection).toContainText('An interim rating has been entered')
     await expect(prisonerCsraPage.reviewSection.getByRole('link', { name: 'Continue review' })).toHaveAttribute(

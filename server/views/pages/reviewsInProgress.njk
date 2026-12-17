@@ -28,6 +28,9 @@
             {% if canEditReviews %}
               <div class="csra-reviews-in-progress-table__actions">
                 <a class="govuk-button govuk-button--secondary continue-review-button" href="{{ appendReferrers('/prisoner/' + review.prisonerNumber + '/review/' + review.reviewId, ['reviews-in-progress']) }}">Continue review</a>
+                {% if review.cancellable %}
+                  <a class="govuk-link" href="{{ appendReferrers('/prisoner/' + review.prisonerNumber + '/review/' + review.reviewId + '/confirm-cancellation?from=reviews-in-progress', ['reviews-in-progress']) }}">Cancel review</a>
+                {% endif %}
               </div>
             {% endif %}
           {% endset %}

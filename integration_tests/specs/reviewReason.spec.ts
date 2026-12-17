@@ -271,11 +271,16 @@ test.describe('Review reason', () => {
           },
         },
       })
+      await csraApi.stubGetReviewForEditing(prisoner.prisonerNumber, 'review-123', {
+        prisonId: prisoner.prisonId,
+        interimResult: 'HIGH_GENERAL',
+      })
       await page.getByRole('button', { name: 'Finish', exact: true }).click()
       await expect(page).toHaveURL(overviewUrl)
       await expect(page.getByText('High risk – general (interim)', { exact: true })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Review due by' })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Continue review', exact: true })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Cancel review', exact: true })).toHaveCount(0)
     })
   }
 
