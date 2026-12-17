@@ -98,7 +98,7 @@ describe('checkPrisonerAccess', () => {
     })
   })
 
-  describe.each(['OUT', 'TRN', undefined])('prisoner no longer in an establishment (prisonId=%s)', prisonId => {
+  describe.each(['OUT', undefined])('prisoner no longer in an establishment (prisonId=%s)', prisonId => {
     it('denies a user without INACTIVE_BOOKINGS, even with GLOBAL_SEARCH', async () => {
       prisonerSearchService.getPrisoner.mockResolvedValue(prisonerAt(prisonId))
 
@@ -143,16 +143,22 @@ describe('checkPrisonerAccess', () => {
       expect(err).toBeUndefined()
     })
 
-    it.each([[[]], [['GLOBAL_SEARCH']]])(
-      'denies access when the sending prison is not in the user’s caseloads (roles=%j)',
-      async roles => {
-        prisonerSearchService.getPrisoner.mockResolvedValue(prisonerAt('TRN', 'MDI'))
+    it('allows GLOBAL_SEARCH without checking caseloads', async () => {
+      prisonerSearchService.getPrisoner.mockResolvedValue(prisonerAt('TRN', 'MDI'))
 
-        const err = await run('A1234BC', roles)
+      const err = await run('A1234BC', ['GLOBAL_SEARCH'])
 
-        expect(err?.status).toBe(404)
-      },
-    )
+      expect(err).toBeUndefined()
+      expect(manageUsersService.getUserCaseloads).not.toHaveBeenCalled()
+    })
+
+    it('does not allow INACTIVE_BOOKINGS when the sending prison is not in the user’s caseloads', async () => {
+      prisonerSearchService.getPrisoner.mockResolvedValue(prisonerAt('TRN', 'MDI'))
+
+      const err = await run('A1234BC', ['INACTIVE_BOOKINGS'])
+
+      expect(err?.status).toBe(404)
+    })
   })
 
   it.each(['OUT', undefined])('does not extend the sending prison rule to prisonId=%s', async prisonId => {

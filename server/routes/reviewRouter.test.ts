@@ -62,15 +62,12 @@ describe('review journey', () => {
     activeAgenciesService: { isPrisonActive: jest.fn().mockResolvedValue(true) },
   }
 
-  const app = (activeCaseloadId: string | (() => string | undefined) = 'LEI') => {
-    const result = appWithAllRoutes({
+  const app = (activeCaseloadId: string | (() => string | undefined) = 'LEI') =>
+    appWithAllRoutes({
       services: services as never,
       userSupplier: () => ({ ...user, userRoles: [Role.CSRA__REVIEW_EDIT] }),
       activeCaseloadId,
     })
-    result.locals.feComponents = { sharedData: { activeCaseLoad: { caseLoadId: 'LEI' } } }
-    return result
-  }
   const base = '/prisoner/A1234BC/review'
 
   function expectQuestionBannerFullWidthAndTitleInTwoThirdsColumn(text: string) {
