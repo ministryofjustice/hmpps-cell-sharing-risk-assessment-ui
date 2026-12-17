@@ -69,6 +69,7 @@ describe('csraRouter', () => {
   const csraService = {
     getCsraAssessment: jest.fn(),
     getCurrentRating: jest.fn(),
+    getReviewForEditing: jest.fn(),
     getDetailedRating: jest.fn(),
     startCsraAssessment: jest.fn(),
     cancelCsraAssessment: jest.fn(),
@@ -115,6 +116,7 @@ describe('csraRouter', () => {
     csraService.startCsraAssessment.mockResolvedValue({ assessmentId: 'assessment-123' })
     csraService.getCsraAssessment.mockResolvedValue(assessment())
     csraService.getCurrentRating.mockResolvedValue({ status: 'NO_RATING', rating: null })
+    csraService.getReviewForEditing.mockResolvedValue({ reviewId: 'review-123', interimResult: null })
     csraService.getDetailedRating.mockResolvedValue({
       prisonerNumber: prisoner.prisonerNumber,
       reviewId: 'assessment-123',

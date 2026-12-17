@@ -2,7 +2,7 @@ import { Request, Response } from 'express'
 import ReviewsInProgressController from './reviewsInProgressController'
 
 describe('reviewsInProgressController', () => {
-  let csraService: { getReviewsInProgress: jest.Mock }
+  let csraService: { getReviewsInProgress: jest.Mock; getReviewForEditing: jest.Mock }
   let manageUsersService: { getUserDetails: jest.Mock }
   const expectedReviewsInProgress = {
     content: [
@@ -13,6 +13,7 @@ describe('reviewsInProgressController', () => {
         lastName: 'Kettleby',
         startedOn: '2026-07-03',
         startedBy: 'SCARTER',
+        cancellable: true,
       },
       {
         reviewId: '37a1a223-cf3c-4dbf-b955-e63445574dd5',
@@ -21,6 +22,7 @@ describe('reviewsInProgressController', () => {
         lastName: 'Winrow',
         startedOn: '2026-07-06',
         startedBy: 'MSTANLEY',
+        cancellable: false,
       },
     ],
     totalResults: 2,
@@ -29,6 +31,7 @@ describe('reviewsInProgressController', () => {
   beforeEach(() => {
     csraService = {
       getReviewsInProgress: jest.fn().mockResolvedValue(expectedReviewsInProgress),
+      getReviewForEditing: jest.fn().mockResolvedValue({ interimResult: null }),
     }
 
     manageUsersService = {
@@ -106,7 +109,7 @@ describe('reviewsInProgressController', () => {
     )
   })
 
-  it('passes true for canEditReviews when the access middleware allows the action', async () => {
+  it('passes API cancellation eligibility through without fetching review details', async () => {
     const res = {
       locals: {
         user: { username: 'USER2', token: 'token-2' },
@@ -123,8 +126,10 @@ describe('reviewsInProgressController', () => {
       'pages/reviewsInProgress',
       expect.objectContaining({
         canEditReviews: true,
+        reviewsInProgress: expectedReviewsInProgress.content,
       }),
     )
+    expect(csraService.getReviewForEditing).not.toHaveBeenCalled()
   })
 
   it('passes false for canEditReviews when the access middleware denies the action', async () => {
@@ -146,5 +151,6 @@ describe('reviewsInProgressController', () => {
         canEditReviews: false,
       }),
     )
+    expect(csraService.getReviewForEditing).not.toHaveBeenCalled()
   })
 })

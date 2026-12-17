@@ -3,6 +3,7 @@ import { type RequestHandler } from 'express'
 import type { Services } from '../services'
 import { populateUserDisplayNames } from '../utils/populateUserDisplayNames'
 import { isInTransit } from '../utils/prisonerLocation'
+import canCancelReview from '../utils/canCancelReview'
 import { clearInterimJourney, journeySessionKey } from './reviewInterimJourney'
 
 type Dependencies = Pick<Services, 'csraService' | 'manageUsersService'>
@@ -19,9 +20,14 @@ export default class PrisonerCsraController {
     clearInterimJourney(req, prisonerNumber)
 
     const csra = await csraService.getCurrentRating(username, prisonerNumber)
+    let canCancel = false
     // Cancelling out of a saved review's MDT or interim pages discards what was entered there.
     if (csra.inProgress?.type === 'CSRA_REVIEW') {
       clearInterimJourney(req, journeySessionKey(prisonerNumber, csra.inProgress.reviewId))
+      if (res.locals.canAccess?.('edit_review')) {
+        const review = await csraService.getReviewForEditing(username, prisonerNumber, csra.inProgress.reviewId)
+        canCancel = canCancelReview(review)
+      }
     }
 
     if (csra.inProgress) {
@@ -40,6 +46,7 @@ export default class PrisonerCsraController {
     return res.render('pages/prisonerCsra', {
       prisoner,
       csra,
+      canCancelReview: canCancel,
       prisonerNumber,
       canStart: !isInTransit(prisoner),
       banner: res.locals.banner,

@@ -181,7 +181,7 @@
             <a class="govuk-button govuk-!-margin-bottom-0" href="{{ appendReferrers('/prisoner/' + prisoner.prisonerNumber + '/review/' + csra.inProgress.reviewId + '/evidence', referrers) }}" data-qa="start-review">
               Continue review
             </a>
-            {% if csra.ratingStage != "INTERIM" %}
+            {% if canCancelReview %}
               <a class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0 govuk-!-margin-left-1" href="{{ appendReferrers('/prisoner/' + prisoner.prisonerNumber + '/review/' + csra.inProgress.reviewId + '/confirm-cancellation', referrers) }}" data-qa="cancel-review">
                 Cancel review
               </a>

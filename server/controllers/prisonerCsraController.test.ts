@@ -2,7 +2,7 @@ import type { Request, Response } from 'express'
 import PrisonerCsraController from './prisonerCsraController'
 
 describe('PrisonerCsraController', () => {
-  const csraService = { getCurrentRating: jest.fn() }
+  const csraService = { getCurrentRating: jest.fn(), getReviewForEditing: jest.fn() }
   const manageUsersService = { getUserDetails: jest.fn() }
 
   const controller = () => new PrisonerCsraController({ csraService, manageUsersService } as any)
@@ -83,6 +83,43 @@ describe('PrisonerCsraController', () => {
         prisonerNumber: 'A1234BC',
       }),
     )
+  })
+
+  it.each([
+    ['FINAL', 'HIGH_GENERAL', false],
+    ['INTERIM', null, true],
+  ])(
+    'uses the in-progress review rather than current rating stage %s for cancellation',
+    async (stage, interim, canCancel) => {
+      csraService.getCurrentRating.mockResolvedValue({
+        ratingStage: stage,
+        inProgress: { reviewId: 'review-123', type: 'CSRA_REVIEW' },
+      })
+      csraService.getReviewForEditing.mockResolvedValue({ reviewId: 'review-123', interimResult: interim })
+      const res = response()
+      res.locals.canAccess = jest.fn().mockReturnValue(true)
+
+      await controller().index(request(), res, jest.fn())
+
+      expect(csraService.getReviewForEditing).toHaveBeenCalledWith('user1', 'A1234BC', 'review-123')
+      expect(res.render).toHaveBeenCalledWith(
+        'pages/prisonerCsra',
+        expect.objectContaining({ canCancelReview: canCancel }),
+      )
+    },
+  )
+
+  it('does not fetch review details when the user cannot edit reviews', async () => {
+    csraService.getCurrentRating.mockResolvedValue({
+      inProgress: { reviewId: 'review-123', type: 'CSRA_REVIEW' },
+    })
+    const res = response()
+    res.locals.canAccess = jest.fn().mockReturnValue(false)
+
+    await controller().index(request(), res, jest.fn())
+
+    expect(csraService.getReviewForEditing).not.toHaveBeenCalled()
+    expect(res.render).toHaveBeenCalledWith('pages/prisonerCsra', expect.objectContaining({ canCancelReview: false }))
   })
 
   it('consumes a success flash and passes it to the notification banner', async () => {

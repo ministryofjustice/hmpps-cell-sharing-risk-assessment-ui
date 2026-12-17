@@ -2,7 +2,8 @@ import { RequestHandler } from 'express'
 import { BadRequest, Conflict, NotFound } from 'http-errors'
 import type { SanitisedError } from '@ministryofjustice/hmpps-rest-client'
 import type { Services } from '../services'
-import { appendReferrers, referrerStack } from '../utils/breadcrumbOrigins'
+import { appendReferrers, ORIGINS, referrerStack } from '../utils/breadcrumbOrigins'
+import canCancelReview from '../utils/canCancelReview'
 import { clearInterimJourney, currentAnswers, loadEditableReview, reviewIdParam } from './reviewInterimJourney'
 import { reviewSummaryRows } from './reviewCheckAnswersController'
 
@@ -13,7 +14,7 @@ export default function reviewConfirmCancellationController({
     const { prisonerNumber } = res.locals.prisoner
     const reviewId = reviewIdParam(req)
     const review = await loadEditableReview(csraService, res, reviewId)
-    if (review.interimResult) throw Conflict('A review with an interim rating cannot be cancelled')
+    if (!canCancelReview(review)) throw Conflict('A review with an interim rating cannot be cancelled')
     const refs = referrerStack(req.query.referrer)
     const overview = appendReferrers(`/prisoner/${prisonerNumber}`, refs)
     let validationErrors
@@ -48,7 +49,7 @@ export default function reviewConfirmCancellationController({
     res.render('pages/reviewConfirmCancellation', {
       title: 'Confirm cancellation',
       ...reviewSummaryRows(currentAnswers(review).answers),
-      backLink: overview,
+      backLink: req.query.from === 'reviews-in-progress' ? ORIGINS['reviews-in-progress'].href : overview,
       cancelLink: overview,
       validationErrors,
     })

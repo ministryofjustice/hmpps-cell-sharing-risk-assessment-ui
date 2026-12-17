@@ -8,6 +8,7 @@ import type {
   CsraHighRiskDueForReview,
   CsraPrisonPrisonerList,
   CsraRecentArrivals,
+  CsraReview,
   CsraReviewHistory,
   CsraReviewsInProgress,
 } from '../../server/data/csraApiTypes'
@@ -72,6 +73,32 @@ export default {
         status: 201,
         headers: { 'Content-Type': 'application/json;charset=UTF-8' },
         jsonBody: { reviewId, currentRating: {} },
+      },
+    }),
+
+  stubGetReviewForEditing: (
+    prisonerNumber: string,
+    reviewId: string,
+    review: Partial<CsraReview> = {},
+  ): SuperAgentRequest =>
+    stubFor({
+      request: {
+        method: 'GET',
+        urlPath: `/csra-api/csra-review/prisoner/${prisonerNumber}/review/${reviewId}`,
+      },
+      response: {
+        status: 200,
+        headers: { 'Content-Type': 'application/json;charset=UTF-8' },
+        jsonBody: {
+          reviewId,
+          prisonerNumber,
+          prisonId: 'LEI',
+          status: 'IN_PROGRESS',
+          interimResult: null,
+          finalResult: null,
+          stages: [],
+          ...review,
+        },
       },
     }),
 
@@ -288,6 +315,7 @@ export default {
               lastName: 'Kettleby',
               startedOn: '2026-07-03',
               startedBy: 'SCARTER',
+              cancellable: true,
             },
           ],
           totalResults: 1,
