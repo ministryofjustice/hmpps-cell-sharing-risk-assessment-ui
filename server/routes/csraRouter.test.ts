@@ -91,7 +91,7 @@ describe('csraRouter', () => {
     invalidate: jest.fn(),
   }
 
-  const buildApp = (roles: string[]) =>
+  const buildApp = (roles: string[], activeCaseloadId: string | (() => string | undefined) = 'LEI') =>
     appWithAllRoutes({
       services: {
         csraService,
@@ -101,6 +101,7 @@ describe('csraRouter', () => {
         activeAgenciesService,
       } as any,
       userSupplier: () => ({ ...user, userRoles: roles }),
+      activeCaseloadId,
     })
 
   beforeEach(() => {
@@ -133,10 +134,9 @@ describe('csraRouter', () => {
   })
 
   it.each(['LEI', 'MDI'])('links to BaSM incoming moves for the active caseload %s', async activeCaseload => {
-    const app = buildApp([Role.CSRA__ASSESSMENT_EDIT])
-    app.locals.feComponents = {
-      sharedData: { activeCaseLoad: { caseLoadId: activeCaseload } },
-    }
+    prisonerSearchService.getPrisoner.mockResolvedValue({ ...prisoner, prisonId: activeCaseload })
+    manageUsersService.getUserCaseloads.mockResolvedValue({ caseloads: [{ id: activeCaseload }] })
+    const app = buildApp([Role.CSRA__ASSESSMENT_EDIT], activeCaseload)
 
     const response = await request(app).get(assessmentUrl).expect(200)
     const link = response.text.match(/<a [^>]*>View Book a secure move \(opens in a new tab\)<\/a>/)?.[0]
@@ -385,6 +385,7 @@ describe('csraRouter', () => {
         const current = provisionallyRated(
           completeStageAnswers({ stage: 'FINAL', provisionalReviewed: true, version: 5 }),
         )
+
         csraService.getCsraAssessment.mockResolvedValue(current)
         csraService.updateCsraAssessment.mockImplementationOnce(async (_username, _number, _id, answers) => {
           const updated = { ...current, stages: [current.stages[0], answers] }
@@ -415,6 +416,33 @@ describe('csraRouter', () => {
         expect(playback.text).toMatch(new RegExp(`value="${answer}" checked`))
       },
     )
+
+    it('does not save after the active caseload changes and retains the previously saved answer', async () => {
+      let activeCaseload = 'LEI'
+      const current = provisionallyRated(completeStageAnswers({ stage: 'FINAL', version: 5 }))
+      csraService.getCsraAssessment.mockResolvedValue(current)
+      csraService.updateCsraAssessment.mockImplementationOnce(async (_username, _number, _id, answers) => {
+        const updated = { ...current, stages: [current.stages[0], answers] }
+        csraService.getCsraAssessment.mockResolvedValue(updated)
+        return updated
+      })
+      const agent = request.agent(buildApp([Role.CSRA__ASSESSMENT_EDIT], () => activeCaseload))
+      await agent.post(reviewUrl).type('form').send({ provisionalReviewed: 'YES' }).expect(302)
+      expect(csraService.updateCsraAssessment).toHaveBeenCalledTimes(1)
+
+      activeCaseload = 'MDI'
+      await agent
+        .post(reviewUrl)
+        .type('form')
+        .send({ provisionalReviewed: 'NO' })
+        .expect(302)
+        .expect('Location', '/prisoner/A1234BC')
+      expect(csraService.updateCsraAssessment).toHaveBeenCalledTimes(1)
+
+      activeCaseload = 'LEI'
+      const page = await agent.get(reviewUrl).expect(200)
+      expect(page.text).toMatch(/value="YES" checked/)
+    })
 
     it('initialises a final stage without prematurely completing the evidence and offences section', async () => {
       const current = provisionallyRated()
@@ -629,7 +657,7 @@ describe('csraRouter', () => {
       .expect(302)
       .expect('Location', '/prisoner/A1234BC/csra/assessment-123')
 
-    expect(csraService.startCsraAssessment).toHaveBeenCalledWith('user1', 'A1234BC', undefined)
+    expect(csraService.startCsraAssessment).toHaveBeenCalledWith('user1', 'A1234BC', 'LEI')
   })
 
   describe('when the prisoner is in transit', () => {
@@ -1689,7 +1717,7 @@ describe('csraRouter', () => {
         .expect(302)
         .expect('Location', `${assessmentUrl}/cancelled`)
 
-      expect(csraService.cancelCsraAssessment).toHaveBeenCalledWith('user1', 'A1234BC', 'assessment-123', undefined)
+      expect(csraService.cancelCsraAssessment).toHaveBeenCalledWith('user1', 'A1234BC', 'assessment-123', 'LEI')
       expect(csraService.getCsraAssessment).not.toHaveBeenCalled()
     })
 

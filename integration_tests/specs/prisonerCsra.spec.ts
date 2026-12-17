@@ -462,7 +462,11 @@ test.describe('Prisoner CSRA', () => {
         roles: ['ROLE_CSRA__ASSESSMENT_EDIT'],
         activeCaseLoad: { caseLoadId: activeCaseload, description: activeCaseload },
       })
-      await prisonerSearchApi.stubGetPrisoner(prisoner)
+      await prisonerSearchApi.stubGetPrisoner({
+        ...prisoner,
+        prisonId: activeCaseload,
+        ...(activeCaseload === 'LEI' ? { prisonName: 'Leeds (HMP)' } : {}),
+      })
       await prisonApi.stubGetPrisonerImage(prisoner.prisonerNumber)
       await manageUsersApi.stubGetUserCaseloads(caseloads)
       await csraApi.stubGetAssessment(prisoner.prisonerNumber, 'assessment-123')

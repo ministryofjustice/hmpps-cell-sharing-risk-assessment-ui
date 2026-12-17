@@ -123,6 +123,7 @@ describe.each(['/prisoner/A1234BC/warrants', '/prisoner/A1234BC/csra/assessment-
           warrantsService,
         },
         userSupplier: () => ({ ...user, userRoles: [Role.CSRA__ASSESSMENT_EDIT] }),
+        activeCaseloadId: 'LEI',
       })
     })
 
@@ -349,6 +350,18 @@ describe('GET /prisoner/:prisonerNumber', () => {
   )
 
   it('renders the provisional high-specific confirmation with the next steps', () => {
+    app = appWithAllRoutes({
+      services: {
+        auditService,
+        csraService,
+        prisonerSearchService,
+        manageUsersService,
+        prisonApiService,
+        activeAgenciesService,
+      },
+      userSupplier: () => user,
+      activeCaseloadId: 'LEI',
+    })
     csraService.getCurrentRating.mockResolvedValue({
       prisonerNumber: 'A1234BC',
       status: 'PROVISIONAL',

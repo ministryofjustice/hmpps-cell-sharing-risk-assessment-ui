@@ -38,7 +38,7 @@ function appSetup(
   services: Services,
   production: boolean,
   userSupplier: () => HmppsUser,
-  activeCaseloadId?: string,
+  activeCaseloadId?: string | (() => string | undefined),
 ): Express {
   const app = express()
 
@@ -49,10 +49,11 @@ function appSetup(
   app.use((req, res, next) => {
     req.user = userSupplier() as Express.User
     req.flash = flashProvider
+    const currentCaseloadId = typeof activeCaseloadId === 'function' ? activeCaseloadId() : activeCaseloadId
     res.locals = {
       user: { ...req.user } as HmppsUser,
-      ...(activeCaseloadId
-        ? { feComponents: { sharedData: { activeCaseLoad: { caseLoadId: activeCaseloadId } } } }
+      ...(currentCaseloadId
+        ? { feComponents: { sharedData: { activeCaseLoad: { caseLoadId: currentCaseloadId } } } }
         : {}),
     }
     next()
@@ -97,7 +98,7 @@ export function appWithAllRoutes({
   production?: boolean
   services?: Partial<Services>
   userSupplier?: () => HmppsUser
-  activeCaseloadId?: string
+  activeCaseloadId?: string | (() => string | undefined)
 }): Express {
   return appSetup(services as Services, production, userSupplier, activeCaseloadId)
 }

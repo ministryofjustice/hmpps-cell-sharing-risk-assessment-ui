@@ -234,8 +234,11 @@ in `server/utils/roles.ts` and on `res.locals.user.userRoles`.
 **Viewing CSRA information needs no role at all.** Reads are gated by caseload, not by role
 (`server/middleware/checkPrisonerAccess.ts`), so a user with neither edit role is read-only.
 
-A write needs **both** the relevant edit role **and** the establishment to be switched on for CSRA in
-DPS. Those are independent conditions, and the second is enforced by the API as well as here — see below.
+A write needs the relevant edit role, the establishment to be switched on for CSRA in DPS, and the
+prisoner to be in the user's active caseload. The active caseload is checked on every assessment and
+review journey request, including saves; a mismatch redirects to the read-only overview. For a prisoner
+in transit, the sending prison is responsible: its staff can continue existing work but cannot start a
+new assessment or review. The API also enforces the rollout condition — see below.
 
 ### System roles
 

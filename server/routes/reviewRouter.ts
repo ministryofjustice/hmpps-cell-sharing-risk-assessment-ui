@@ -2,6 +2,7 @@ import { Router } from 'express'
 import type { Services } from '../services'
 import permissionGuard from '../middleware/permissionGuard'
 import preventStartInTransit from '../middleware/preventStartInTransit'
+import requirePrisonerInActiveCaseload from '../middleware/requirePrisonerInActiveCaseload'
 import reviewQuestionController from '../controllers/reviewQuestionController'
 import { reviewSteps } from '../lib/transactionFlow/reviewConfig'
 import reviewSelectRatingController from '../controllers/reviewSelectRatingController'
@@ -28,7 +29,7 @@ export default function reviewRouter(
 ): Router {
   const router = Router({ mergeParams: true })
 
-  router.use(permissionGuard('edit_review'))
+  router.use(requirePrisonerInActiveCaseload, permissionGuard('edit_review'))
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'private, no-store')
     res.locals.revalidateOnHistoryRestore = true
