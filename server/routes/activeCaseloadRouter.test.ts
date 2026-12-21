@@ -59,6 +59,7 @@ describe('active caseload access to CSRA journeys', () => {
       vulnerabilities: [],
       stages: [],
     })
+    csraService.getReviewForEditing.mockResolvedValue({ reviewId: '123', interimResult: null })
     flashProvider.mockReturnValue([])
   })
 
@@ -80,6 +81,9 @@ describe('active caseload access to CSRA journeys', () => {
     const active = await request(app('LEI')).get(overview).expect(200)
     expect(active.text).toContain(firstAction)
     if (secondAction) expect(active.text).toContain(secondAction)
+    if (type === 'CSRA_REVIEW') {
+      expect(csraService.getReviewForEditing).toHaveBeenCalledWith(user.username, prisoner.prisonerNumber, '123')
+    }
 
     const inactive = await request(app('MDI')).get(overview).expect(200)
     for (const action of [
