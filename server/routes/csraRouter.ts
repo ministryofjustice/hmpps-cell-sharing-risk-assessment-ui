@@ -9,6 +9,7 @@ import csraCancelAssessmentController from '../controllers/csraCancelAssessmentC
 import csraWarrantsController, { csraWarrantFileController } from '../controllers/csraWarrantsController'
 import permissionGuard from '../middleware/permissionGuard'
 import preventStartInTransit from '../middleware/preventStartInTransit'
+import requirePrisonerInActiveCaseload from '../middleware/requirePrisonerInActiveCaseload'
 import CsraSelectRatingController from '../controllers/csraSelectRatingController'
 import CsraConfirmRatingController from '../controllers/csraConfirmRatingController'
 import csraViewController from '../controllers/csraViewController'
@@ -25,7 +26,7 @@ export default function csraRouter(
   // Read-only view, open like the old history review page, so it sits above the edit guard.
   router.get('/:assessmentId/view', csraBreadcrumbs('view'), csraViewController(services))
 
-  router.use(permissionGuard('edit_assessment'))
+  router.use(requirePrisonerInActiveCaseload, permissionGuard('edit_assessment'))
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'private, no-store')
     res.locals.revalidateOnHistoryRestore = true

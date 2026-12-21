@@ -154,7 +154,8 @@ describe('review cancellation', () => {
       .post(url)
       .type('form')
       .send({ confirmCancel: 'yes' })
-      .expect(400)
+      .expect(302)
+      .expect('Location', overview)
     expect(csraService.cancelCsraReview).not.toHaveBeenCalled()
   })
 
