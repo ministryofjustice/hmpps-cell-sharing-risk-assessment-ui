@@ -179,7 +179,7 @@ to the CSRA API at http://localhost:8090.
 
 Several backing services are stubbed by WireMock containers (seed data under `local-stack/`),
 so the prisoner CSRA pages render end-to-end. The stubs serve both the frontend and the
-dockerised CSRA API, which calls out to prisoner-search, prison-api and prison-register.
+dockerised CSRA API, which calls out to prisoner-search, person-location-api and prison-register.
 Edit the JSON under each service's `mappings` / `__files` and restart that service to change
 the sample data.
 
@@ -188,11 +188,12 @@ the sample data.
 | `prisoner-search` | 8083 | hmpps-prisoner-search | `GET /prisoner/{prisonerNumber}` (response-templated, so any number works), `GET /prisoner-search/prison/{prisonId}` and `POST /prisoner-search/prisoner-numbers` (the 5-prisoner `MDI` roll the API counts), `GET /health/ping` |
 | `manage-users-api` | 8084 | hmpps-manage-users-api | `GET /users/me/caseloads` (seeded caseload `MDI`, matching the prisoner stub so the access guard allows any prisoner), `GET /users/{username}` (sample assessor name), `GET /health/ping` |
 | `component-api` | 8085 | DPS frontend-components | `GET /components` (shared header/footer), `GET /ping` |
-| `prison-api` | 8086 | prison-api | `GET /api/bookings/offenderNo/{prisonerNumber}/image/data` (the prisoner photo), `GET /api/movements/{prisonId}/in` (recent arrivals, dated relative to today), `GET /health/ping` |
+| `prison-api` | 8086 | prison-api | `GET /api/bookings/offenderNo/{prisonerNumber}/image/data` (the prisoner photo), `GET /health/ping` |
 | `prison-register` | 8087 | prison-register | `GET /prisons` (prison id → name reference data), `GET /health/ping` |
 | `court-data-api` | 8088 | court-data-ingestion-api | `GET /court-hearings/prisoner/{prisonerNumber}` (sample hearings and documents for any prisoner), `GET /health/ping` |
 | `document-api` | 8089 | document-management-api | `POST /documents` (metadata for any requested UUIDs), `GET /documents/{documentUuid}/file` (the same dummy PDF for every document), `GET /health/ping` |
 | `change-someones-cell-api` | 8091 | change-someones-cell-api | `GET /cell-movements/prisoner/{prisonerNumber}/cell-sharing` (sample cell-sharing history), `GET /health/ping` |
+| `person-location-api` | 8093 | person-location-api | `GET /integrations/prisons/{prisonId}/arrivals?date=` (recent arrivals, dated relative to today), `GET /health/ping` |
 
 `redis` (port 6379) backs the session store and token cache (`REDIS_ENABLED=true`).
 
@@ -204,7 +205,7 @@ To use just the court document mocks alongside the real dev APIs, see
 `local-stack/auth-seed/V901__csra_local_clients.sql` seeds three clients into the dockerised
 auth: the UI's auth-code and system clients, and the API's own system client
 (`SYSTEM_CLIENT_ID`/`SYSTEM_CLIENT_SECRET`) which it uses to call prisoner-search and
-prison-api. All use the secret `clientsecret`. Because the seed is a flyway migration into
+person-location-api. All use the secret `clientsecret`. Because the seed is a flyway migration into
 auth's in-memory database, changing it needs the container recreated (`docker compose down`).
 
 The CSRA database starts **empty**, so the dashboard tiles show every prisoner as "no rating"

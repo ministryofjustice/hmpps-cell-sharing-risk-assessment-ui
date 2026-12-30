@@ -1,0 +1,22 @@
+{{#assign 'requestedDate'}}{{request.query.date}}{{/assign}}
+{{#assign 'daysAgo1'}}{{now offset='-1 days' format='yyyy-MM-dd'}}{{/assign}}
+{{#assign 'daysAgo2'}}{{now offset='-2 days' format='yyyy-MM-dd'}}{{/assign}}
+{{#assign 'daysAgo3'}}{{now offset='-3 days' format='yyyy-MM-dd'}}{{/assign}}
+{{#assign 'daysAgo5'}}{{now offset='-5 days' format='yyyy-MM-dd'}}{{/assign}}
+{
+  "arrivals": [
+    {{#eq requestedDate daysAgo1}}
+    { "personIdentifier": "A1234BC", "type": "ADMISSION", "arrivedAt": "{{requestedDate}}T09:15:00" },
+    { "personIdentifier": "A5678FG", "type": "COURT_RETURN", "arrivedAt": "{{requestedDate}}T16:00:00" }
+    {{/eq}}
+    {{#eq requestedDate daysAgo2}}
+    { "personIdentifier": "A2345CD", "type": "TRANSFER", "arrivedAt": "{{requestedDate}}T14:40:00" }
+    {{/eq}}
+    {{#eq requestedDate daysAgo3}}
+    { "personIdentifier": "A3456DE", "type": "TRANSFER", "arrivedAt": "{{requestedDate}}T17:05:00" }
+    {{/eq}}
+    {{#eq requestedDate daysAgo5}}
+    { "personIdentifier": "A4567EF", "type": "ADMISSION", "arrivedAt": "{{requestedDate}}T11:20:00" }
+    {{/eq}}
+  ]
+}

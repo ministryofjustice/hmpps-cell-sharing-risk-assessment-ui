@@ -37,7 +37,7 @@ services:
         condition: service_healthy
       prisoner-search:
         condition: service_healthy
-      prison-api:
+      person-location-api:
         condition: service_healthy
       prison-register:
         condition: service_healthy
@@ -57,13 +57,13 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://cell-sharing-risk-assessment-db:5432/cell_sharing_risk_assessment?sslmode=prefer
       - HMPPS_SQS_LOCALSTACK_URL=http://localstack:4566
       # The API's own client-credentials registration (application.yml binds system.client.*), used
-      # for its calls out to prisoner-search and prison-api. Seeded by local-stack/auth-seed.
+      # for its calls out to prisoner-search and person-location-api. Seeded by local-stack/auth-seed.
       - SYSTEM_CLIENT_ID=hmpps-cell-sharing-risk-assessment-api
       - SYSTEM_CLIENT_SECRET=clientsecret
       # Without these the API falls back to its application-dev.yml localhost defaults, which inside
       # the container are its own loopback, so every downstream call fails.
       - PRISONER_SEARCH_URL=http://prisoner-search:8080
-      - PRISON_API_URL=http://prison-api:8080
+      - PERSON_LOCATION_URL=http://person-location-api:8080
       - PRISON_REGISTER_URL=http://prison-register:8080
 
   prisoner-search:
@@ -88,18 +88,37 @@ services:
 
   prison-api:
     # WireMock stub for prison-api; seed data in local-stack/prison-api. Serves the UI (prisoner
-    # photo) and the CSRA API (external movements behind the recent-arrivals worklist).
+    # photo and the NOMIS switches behind the admin console).
     image: wiremock/wiremock:latest
     networks:
       - hmpps
     container_name: prison-api
     # NB: no --global-response-templating here. It would also be applied to the binary image
-    # response and corrupt the JPEG; the movements stub opts in via its own "transformers".
+    # response and corrupt the JPEG.
     command: ["--disable-banner"]
     ports:
       - "8086:8080"
     volumes:
       - ./local-stack/prison-api:/home/wiremock:ro
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 15s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  person-location-api:
+    # WireMock stub for person-location-api; seed data in local-stack/person-location-api. Used by
+    # the CSRA API for the recent-arrivals worklist.
+    image: wiremock/wiremock:latest
+    networks:
+      - hmpps
+    container_name: person-location-api
+    command: ["--disable-banner"]
+    ports:
+      - "8093:8080"
+    volumes:
+      - ./local-stack/person-location-api:/home/wiremock:ro
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
       interval: 15s

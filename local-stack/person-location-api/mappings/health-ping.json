@@ -1,12 +1,11 @@
 {
   "request": {
     "method": "GET",
-    "urlPathPattern": "/api/movements/[A-Za-z0-9]+/in"
+    "urlPath": "/health/ping"
   },
   "response": {
     "status": 200,
     "headers": { "Content-Type": "application/json" },
-    "bodyFileName": "movements-in.json",
-    "transformers": ["response-template"]
+    "jsonBody": { "status": "UP" }
   }
 }

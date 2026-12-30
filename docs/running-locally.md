@@ -21,8 +21,8 @@ curl -s http://localhost:8090/health/ping    # -> {"status":"UP"}
 ```
 
 The dockerised `hmpps-auth` is seeded with the CSRA OAuth clients (see
-`local-stack/auth-seed/`), and the API's downstream calls (prisoner-search, prison-api,
-prison-register) are served by WireMock stubs. The stubbed prison is **`MDI`** with a roll of
+`local-stack/auth-seed/`), and the API's downstream calls (prisoner-search,
+person-location-api, prison-register) are served by WireMock stubs. The stubbed prison is **`MDI`** with a roll of
 five prisoners: `A1234BC`, `A2345CD`, `A3456DE`, `A4567EF`, `A5678FG`.
 
 ## Local court documents with dev APIs
