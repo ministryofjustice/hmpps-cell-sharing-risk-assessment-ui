@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/integrations/prisons/[A-Za-z0-9]+/arrivals"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "bodyFileName": "arrivals.json",
+    "transformers": ["response-template"]
+  }
+}
